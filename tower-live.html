@@ -166,7 +166,7 @@ function toast(kind,t,s){const el=document.createElement("div");el.className="to
 const CFG_KEY="gc-live-config";
 // Hosted deploy (Vercel): bake in your project's PUBLIC url + anon key and the
 // config screen disappears for every visitor. These are not secrets.
-const BAKED={url:"",key:""};
+const BAKED={url:"https://fsakzdnnsnafovdmxybx.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzYWt6ZG5uc25hZm92ZG14eWJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTkyNTkyOTMsImV4cCI6MjA3NDgzNTI5M30.Pj95kWwzHoGtZTTzpn2JAl54-_IxS1RtS4P8ZmiGFG0"};
 // Pricing-page limits, mirrored from supabase/schema-v4.sql (the DB enforces them)
 const PLAN_LIMITS={trial:[10,30],starter:[3,30],team:[10,90],business:[null,365],enterprise:[null,3650]};
 const PLAN_ORDER=["trial","starter","team","business","enterprise"];
