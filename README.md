@@ -23,11 +23,22 @@ Two parts live here:
 | `supabase/schema.sql` + `schema-v2.sql` | Schema + v2 migration (identity tokens, revocation, budgets, kill switch, audit chain, generic policies, risk columns) |
 | `tower-live.html` | **Real Tower console** — Supabase Realtime; approve/deny unblocks the waiting gate; "+ Connect agent" wizard; kill switch; audit-chain verify |
 
+## Multi-tenancy & auth (v0.4)
+
+GroundControl is a real multi-tenant SaaS: each **company (org)** is isolated by Postgres row-level security. A logged-in user only ever sees their own org's agents, actions, policies, and audit chain — enforced in the database, not the app. `gate/test-tenancy.js` is the security proof: it stands up two companies and asserts neither can read or write the other's data (and that anonymous callers see nothing).
+
+- **Console** uses the anon key + a user's login JWT; RLS scopes every query to `is_member(org_id)`.
+- **Gateway** uses the service_role key (trusted infra) — bypasses RLS but stamps the correct `org_id`, taken from the agent, on every write. The audit chain is **per-org**.
+- Agents must be **provisioned to an org** (created in the console) before they can act — an unprovisioned agent is refused, fail-closed.
+
 ## Setup
 
-1. Supabase project → SQL Editor → run `supabase/schema.sql`, then `supabase/schema-v2.sql`. (For the console's remote-connect wizard to also pre-register agents, run `supabase/patch-agent-insert.sql` too — optional.)
-2. `cd gate && cp .env.example .env` → fill in `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` (service_role; stays on your machine). `npm install`.
-3. Open the console: `python -m http.server 8788` in the repo root → http://localhost:8788/tower-live.html → paste project URL + **anon** key. Click **+ Connect agent** and follow the wizard.
+1. Supabase project → SQL Editor → run `supabase/schema.sql`, then `supabase/schema-v2.sql`, then `supabase/schema-v3.sql` (tenancy + auth + RLS).
+2. **Auth → Providers → Email:** turn **off** "Confirm email" for instant signup (or configure SMTP). Otherwise new signups must confirm by email first.
+3. `cd gate && cp .env.example .env` → fill in `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_ANON_KEY`. `npm install`.
+4. Open the console: `python -m http.server 8788` in the repo root → http://localhost:8788/tower-live.html → enter project URL + anon key, then **create your company** (signup). Click **+ Connect agent** and follow the wizard. Each agent is stamped with your org.
+5. Bind a gateway to your org: set `GC_ORG_ID=<your org id>` (shown in the wizard's `.env` download) in `gate/.env`.
+6. Verify isolation any time: `node gate/test-tenancy.js` → expect "TENANT ISOLATION HOLDS".
 
 **Local agent (stdio):** the wizard's snippet is `claude mcp add groundcontrol -e GC_AGENT_ID=<name> -- node <path>/gate/gateway.js`.
 

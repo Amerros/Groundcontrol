@@ -164,7 +164,7 @@ const hhmm=ts=>new Date(ts).toISOString().slice(11,19)+"Z";
 function toast(kind,t,s){const el=document.createElement("div");el.className="toast "+kind;el.innerHTML=`<b>${esc(t)}</b><span>${esc(s)}</span>`;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),4600)}
 
 const CFG_KEY="gc-live-config";
-let db=null, state={actions:[],agents:[],policies:[],controls:{frozen:false},expanded:new Set(),connected:false};
+let db=null, state={actions:[],agents:[],policies:[],controls:{frozen:false},expanded:new Set(),connected:false,user:null,org:null,orgName:""};
 
 /* ---------- audit chain verification (mirrors gate/chain.js) ---------- */
 function stableStringify(v){
@@ -184,6 +184,7 @@ async function verifyChain(){
     if(error){toast("bad","Chain fetch failed",error.message);return}
     events.push(...data);if(data.length<1000)break;
   }
+  // RLS returns only this org's events — one chain, verify it.
   let prev="gc-genesis";
   for(const e of events){
     if(e.prev_hash!==prev){toast("bad","CHAIN BROKEN at seq "+e.seq,"prev_hash mismatch — log was altered");return}
@@ -195,7 +196,7 @@ async function verifyChain(){
 }
 async function toggleFreeze(){
   const f=!state.controls.frozen;
-  const{error}=await db.from("controls").update({frozen:f,updated_at:new Date().toISOString()}).eq("id",1);
+  const{error}=await db.from("controls").update({frozen:f,updated_at:new Date().toISOString()}).eq("org_id",state.org);
   if(error)toast("bad","Kill switch failed",error.message);
   else{state.controls.frozen=f;toast(f?"bad":"ok",f?"GLOBAL FREEZE ENGAGED":"Freeze lifted",f?"every agent action is now denied at the gate":"policies decide again");render()}
 }
@@ -205,36 +206,90 @@ async function setStatus(id,status){
   else toast(status==="revoked"?"bad":"ok",status==="revoked"?"Agent revoked":"Agent restored",id);
 }
 
-/* ---------- setup screen ---------- */
-function renderSetup(err){
+/* ---------- screen 1: project config (one-time; baked in for a real deploy) ---------- */
+function renderProjectConfig(err){
   const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}");
   $("#app").innerHTML=`<div class="setup"><div class="card">
-    <h1>Tower · LIVE</h1>
-    <p>Connect this console to your Supabase project. Use the <b>anon public</b> key (Dashboard → Project Settings → API). Values are stored only in this browser.</p>
-    <label for="su">Supabase project URL</label><input id="su" placeholder="https://xxxx.supabase.co" value="${esc(c.url||"")}">
+    <h1>GroundControl</h1>
+    <p>Point the console at your GroundControl backend. Use the Supabase project URL + <b>anon public</b> key (Settings → API). These aren't secrets; on a real deployment they're baked in.</p>
+    <label for="su">Project URL</label><input id="su" placeholder="https://xxxx.supabase.co" value="${esc(c.url||"")}">
     <label for="sk">Anon public key</label><input id="sk" placeholder="eyJhbGciOi…" value="${esc(c.key||"")}">
     ${err?`<div class="err">${esc(err)}</div>`:""}
-    <button class="btn pri" id="go">Connect</button>
+    <button class="btn pri" id="go">Continue</button>
   </div></div>`;
-  $("#go").onclick=async()=>{
+  $("#go").onclick=()=>{
     const url=$("#su").value.trim().replace(/\/$/,""),key=$("#sk").value.trim();
-    if(!/^https:\/\/.+supabase\.co$/.test(url)||key.length<40){renderSetup("That doesn't look like a Supabase URL + anon key — check both values.");return}
-    localStorage.setItem(CFG_KEY,JSON.stringify({url,key}));
-    connect();
+    if(!/^https:\/\/.+supabase\.co$/.test(url)||key.length<40){renderProjectConfig("That doesn't look like a Supabase URL + anon key.");return}
+    localStorage.setItem(CFG_KEY,JSON.stringify({url,key}));boot();
   };
 }
 
-/* ---------- data ---------- */
+/* ---------- screen 2: sign in / sign up ---------- */
+function renderAuth(mode,err){
+  mode=mode||"login";
+  $("#app").innerHTML=`<div class="setup"><div class="card">
+    <h1>${mode==="signup"?"Create your company":"Sign in"}</h1>
+    <p>${mode==="signup"?"Your company gets its own isolated environment — agents, policies, and audit log no one else can see.":"Welcome back to your GroundControl Tower."}</p>
+    ${mode==="signup"?`<label for="ao">Company name</label><input id="ao" placeholder="Acme Inc." autocomplete="organization">`:""}
+    <label for="ae">Work email</label><input id="ae" type="email" placeholder="you@company.com" autocomplete="email">
+    <label for="ap">Password</label><input id="ap" type="password" placeholder="••••••••" autocomplete="${mode==="signup"?"new-password":"current-password"}">
+    ${err?`<div class="err">${esc(err)}</div>`:""}
+    <button class="btn pri" id="ago">${mode==="signup"?"Create company →":"Sign in →"}</button>
+    <p style="margin-top:14px;font-size:12.5px">${mode==="signup"?`Already have an account? <a href="#" id="tolog" style="color:var(--accent)">Sign in</a>`:`New here? <a href="#" id="tosign" style="color:var(--accent)">Create your company</a>`}</p>
+  </div></div>`;
+  const tl=$("#tolog"),ts=$("#tosign");
+  if(tl)tl.onclick=e=>{e.preventDefault();renderAuth("login")};
+  if(ts)ts.onclick=e=>{e.preventDefault();renderAuth("signup")};
+  $("#ago").onclick=async()=>{
+    const email=$("#ae").value.trim(),pass=$("#ap").value;
+    if(!email||pass.length<6){renderAuth(mode,"Enter an email and a password of at least 6 characters.");return}
+    $("#ago").disabled=true;$("#ago").textContent="Working…";
+    if(mode==="signup"){
+      const orgName=$("#ao").value.trim()||"My Company";
+      const{data,error}=await db.auth.signUp({email,password:pass});
+      if(error){renderAuth("signup",error.message);return}
+      if(!data.session){renderAuth("login","Account created — check your email to confirm, then sign in. (Or disable 'Confirm email' in Supabase Auth settings for instant signup.)");return}
+      // confirmation off → session live → create the org
+      const{data:orgId,error:oe}=await db.rpc("create_org",{org_name:orgName});
+      if(oe){renderAuth("signup","Signed up, but couldn't create the company: "+oe.message);return}
+      afterAuth();
+    }else{
+      const{error}=await db.auth.signInWithPassword({email,password:pass});
+      if(error){renderAuth("login",error.message);return}
+      afterAuth();
+    }
+  };
+}
+
+/* ---------- resolve org, then launch ---------- */
+async function afterAuth(){
+  const{data:{user}}=await db.auth.getUser();
+  state.user=user;
+  let{data:mems}=await db.from("memberships").select("org_id, orgs(name)").limit(1);
+  if(!mems||!mems.length){
+    // logged in but no org yet (e.g. confirmed via email link) → make one
+    const{data:orgId,error}=await db.rpc("create_org",{org_name:(user?.email?.split("@")[1]||"My Company")});
+    if(error){renderAuth("login","Signed in, but no company found and couldn't create one: "+error.message);return}
+    ({data:mems}=await db.from("memberships").select("org_id, orgs(name)").limit(1));
+  }
+  state.org=mems[0].org_id;state.orgName=mems[0].orgs?.name||"My Company";
+  await fetchAll();render();subscribe();
+  if(window._gcPoll)clearInterval(window._gcPoll);
+  window._gcPoll=setInterval(async()=>{try{await fetchAll();render()}catch(e){}},15000);
+}
+async function signOut(){await db.auth.signOut();location.reload()}
+
+/* ---------- data (RLS scopes every query to the user's org) ---------- */
 async function fetchAll(){
   const [a,g,p,c]=await Promise.all([
     db.from("actions").select("*").order("ts",{ascending:false}).limit(120),
     db.from("agents").select("*").order("id"),
     db.from("policies").select("*").order("ord"),
-    db.from("controls").select("*").eq("id",1).maybeSingle(),
+    db.from("controls").select("*").eq("org_id",state.org).maybeSingle(),
   ]);
   if(a.error)throw a.error;
   state.actions=a.data||[];state.agents=g.data||[];state.policies=p.data||[];
-  if(c.data)state.controls=c.data;
+  state.controls=c.data||{frozen:false};
 }
 function subscribe(){
   db.channel("gc-live")
@@ -302,7 +357,7 @@ function openWizard(){
   root.addEventListener("click",e=>{if(e.target===root)close()});
 
   const gwConfig=()=>JSON.stringify({agent:{id:w.name,ns:"default"},builtin:{kubectl:{enabled:true,dryRun:true}},upstreams:[...w.systems].map(id=>{const e=catById(id);return{name:e.id,enabled:true,command:e.command,args:e.args,env:e.env}}),riskOverrides:{}},null,2);
-  const envTpl=()=>{const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}");return `SUPABASE_URL=${c.url||"https://YOUR-PROJECT.supabase.co"}\nSUPABASE_SERVICE_KEY=PASTE_YOUR_SERVICE_ROLE_KEY\nGC_AGENT_ID=${w.name}\nGC_DRY_RUN=1\nGC_HOLD_TIMEOUT_S=300\n`};
+  const envTpl=()=>{const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}");return `SUPABASE_URL=${c.url||"https://YOUR-PROJECT.supabase.co"}\nSUPABASE_SERVICE_KEY=PASTE_YOUR_SERVICE_ROLE_KEY\nGC_AGENT_ID=${w.name}\nGC_ORG_ID=${state.org||"YOUR-ORG-ID"}\nGC_DRY_RUN=1\nGC_HOLD_TIMEOUT_S=300\n`};
   const localSnippet=()=>{
     const gw="C:\\groundcontrol\\gate\\gateway.js";
     if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add groundcontrol -e GC_AGENT_ID=${w.name} -- node ${gw}`};
@@ -336,40 +391,18 @@ function openWizard(){
       $("#wx",root).onclick=close;
       $("#wnext",root).onclick=async()=>{
         w.name=($("#wn",root).value.trim()||w.name).toLowerCase().replace(/[^a-z0-9-_]/g,"-");
-        if(w.mode==="remote"){w.step=2;draw();return}   // remote provisions in step 2 via the gateway
-        // local: optional pre-register — gateway auto-registers on connect anyway
-        const{error}=await db.from("agents").upsert({id:w.name,name:w.name,kind:"MCP agent",conn:"GroundControl gateway",ns:"default",trust:w.trust,status:"active"},{onConflict:"id"});
-        if(error)toast("ok","Agent reserved",`${w.name} finalizes when it first connects`);
-        else toast("ok","Agent created",`${w.name} · ${w.trust}`);
+        const row={id:w.name,name:w.name,kind:"MCP agent",ns:"default",trust:w.trust,status:"active",org_id:state.org,
+          conn:w.mode==="remote"?"GroundControl (hosted)":"GroundControl gateway"};
+        if(w.mode==="remote"){w.token=rndToken();row.token=w.token;}
+        const{error}=await db.from("agents").upsert(row,{onConflict:"id"});
+        if(error){toast("bad","Couldn't create agent",error.message);return}
+        toast("ok","Agent created",`${w.name} · ${w.trust} · ${w.mode}`);
         w.step=2;draw();
-      };
-    }else if(w.step===2 && w.mode==="remote" && !w.provisioned){
-      // Remote: provision the agent + token via the hosted gateway's admin endpoint.
-      root.innerHTML=`<div class="wiz">${steps}<h3>Provision the hosted connection</h3><p class="sub">Your hosted gateway mints a token bound to <b>${esc(w.name)}</b>. Run it once in <span class="mono">gate/</span>: <span class="mono">GC_ADMIN_KEY=secret npm run hosted</span></p>
-        <label>Gateway host</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="http://localhost:8760">
-        <label>Admin key <span style="color:var(--ink3)">(the GC_ADMIN_KEY you started it with)</span></label><input type="text" id="wadmin" value="${esc(w.adminKey)}" placeholder="secret">
-        <div id="wperr" class="err" style="display:none"></div>
-        <div class="foot"><button class="btn sm" id="wb">← Back</button><button class="btn pri" id="wprov">Generate connection →</button></div></div>`;
-      $("#whost",root).oninput=e=>{w.host=e.target.value.trim().replace(/\/$/,"");localStorage.setItem("gc-host",w.host)};
-      $("#wadmin",root).oninput=e=>{w.adminKey=e.target.value.trim();localStorage.setItem("gc-admin",w.adminKey)};
-      $("#wb",root).onclick=()=>{w.step=1;draw()};
-      $("#wprov",root).onclick=async()=>{
-        const err=$("#wperr",root);err.style.display="none";
-        $("#wprov",root).textContent="Provisioning…";$("#wprov",root).disabled=true;
-        try{
-          const r=await fetch(`${w.host}/connect`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${w.adminKey}`},body:JSON.stringify({agent_id:w.name,trust:w.trust})});
-          if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||`HTTP ${r.status}`)}
-          const j=await r.json();w.token=j.token;w.endpoint=j.endpoint;w.provisioned=true;
-          toast("ok","Connection provisioned",`${w.name} · token issued`);draw();
-        }catch(e){
-          err.textContent="Could not reach the gateway: "+e.message+". Is it running with GC_ADMIN_KEY set, and is the host reachable?";
-          err.style.display="block";$("#wprov",root).textContent="Generate connection →";$("#wprov",root).disabled=false;
-        }
       };
     }else if(w.step===2){
       const s=snippets();
       const extra=w.mode==="remote"
-        ?`<p class="sub" style="margin-top:12px">Endpoint <span class="mono">${esc(w.endpoint||w.host+"/mcp")}</span> · token bound to this agent. Nothing to install on the agent side.</p>`
+        ?`<label style="margin-top:14px">Your hosted gateway host</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="https://gc.yourcompany.com"><p class="sub" style="margin-top:6px">Run it once: <span class="mono">GC_ORG_ID=${esc(state.org||"…")} npm run hosted</span> in <span class="mono">gate/</span>. The token above is bound to this agent — nothing to install on the agent side.</p>`
         :`<label>Gateway files (pre-filled for the systems you picked)</label><div class="chips"><span class="chipb" id="dlcfg">⬇ gateway.config.json</span><span class="chipb" id="dlenv">⬇ .env template</span></div><p class="sub" style="margin-top:12px">Drop both next to <span class="mono">gateway.js</span>, fill in the tokens for your systems, then start your agent.</p>`;
       root.innerHTML=`<div class="wiz">${steps}<h3>Point the agent at the gate</h3><p class="sub">${w.mode==="remote"?"The agent connects to your hosted gateway over HTTP — nothing to install.":"The agent's tools now come through GroundControl — no code changes in the agent."}</p>
         <div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>
@@ -381,7 +414,8 @@ function openWizard(){
       root.querySelector("[data-cp]").onclick=e=>{navigator.clipboard.writeText(snippets().c);e.target.textContent="Copied ✓";setTimeout(()=>e.target.textContent="Copy",1400)};
       if($("#dlcfg",root))$("#dlcfg",root).onclick=()=>dl("gateway.config.json",gwConfig());
       if($("#dlenv",root))$("#dlenv",root).onclick=()=>dl(".env",envTpl());
-      $("#wb",root).onclick=()=>{w.mode==="remote"?(w.provisioned=false,draw()):(w.step=1,draw())};
+      if($("#whost",root))$("#whost",root).oninput=e=>{w.host=e.target.value.trim().replace(/\/$/,"");localStorage.setItem("gc-host",w.host)};
+      $("#wb",root).onclick=()=>{w.step=1;draw()};
       $("#wnext",root).onclick=()=>{w.step=3;draw();watch()};
     }else{
       root.innerHTML=`<div class="wiz">${steps}<h3>Waiting for ${esc(w.name)}…</h3>
@@ -430,14 +464,14 @@ function render(){
   const pend=state.actions.filter(a=>a.verdict==="hold");
   $("#app").innerHTML=`
   <header class="top">
-    <div class="brand"><span class="bx">GC</span><span><b>GroundControl</b><small>Tower · LIVE</small></span></div>
+    <div class="brand"><span class="bx">GC</span><span><b>GroundControl</b><small>${esc(state.orgName||"Tower")}</small></span></div>
     <span class="live ${state.connected?"on":""}"><span class="dot"></span>${state.connected?"REALTIME":"CONNECTING"}</span>
     <span class="chip">Real gate</span>
     <span class="sp"></span>
     ${pend.length?`<span class="pend num">${pend.length} awaiting clearance</span>`:""}
     <button class="btn pri sm" id="connect">+ Connect agent</button>
     <button class="btn sm ${state.controls.frozen?"ok":"bad"}" id="freeze">${state.controls.frozen?"Lift freeze":"⏻ Kill switch"}</button>
-    <button class="btn sm" id="reset">Disconnect</button>
+    <button class="btn sm" id="reset">Sign out</button>
   </header>
   ${state.controls.frozen?`<div style="background:color-mix(in srgb,var(--bad) 14%,var(--surface));border-bottom:1px solid var(--line);padding:9px 22px;font:600 12px var(--mono);letter-spacing:.08em;color:var(--bad)">⏻ GLOBAL FREEZE — every agent action is being denied at the gate. Lift it from the button above.</div>`:""}
   ${statsRow()}
@@ -490,7 +524,7 @@ function render(){
       </div></div>
     </div>
   </div>`;
-  $("#reset").onclick=()=>{localStorage.removeItem(CFG_KEY);location.reload()};
+  $("#reset").onclick=signOut;
   $("#connect").onclick=openWizard;
   $("#freeze").onclick=toggleFreeze;
   $("#verify").onclick=verifyChain;
@@ -506,8 +540,8 @@ function render(){
 }
 
 /* ---------- boot ---------- */
-async function connect(){
-  // allow prefill via #url=…&key=… (stored, then cleaned from the address bar)
+async function boot(){
+  // allow project prefill via #url=…&key=… (stored, then cleaned from the address bar)
   if(location.hash.length>1){
     const h=new URLSearchParams(location.hash.slice(1));
     if(h.get("url")&&h.get("key")){
@@ -516,16 +550,15 @@ async function connect(){
     }
   }
   const c=JSON.parse(localStorage.getItem(CFG_KEY)||"null");
-  if(!c){renderSetup();return}
+  if(!c){renderProjectConfig();return}
   try{
     db=window.supabase.createClient(c.url,c.key);
-    await fetchAll();
-    render();
-    subscribe();
-    setInterval(async()=>{try{await fetchAll();render()}catch(e){}},15000); // safety net if realtime hiccups
-  }catch(e){renderSetup("Connection failed: "+(e.message||e)+" — did you run schema.sql?")}
+    const{data:{session}}=await db.auth.getSession();
+    if(session){await afterAuth();}
+    else{renderAuth("login");}
+  }catch(e){renderProjectConfig("Connection failed: "+(e.message||e)+" — check the URL/key and that the schema is applied.")}
 }
-connect();
+boot();
 </script>
 </body>
 </html>

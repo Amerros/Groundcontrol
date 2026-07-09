@@ -27,6 +27,7 @@ const {
   SUPABASE_URL, SUPABASE_SERVICE_KEY,
   GC_PORT = "8760",
   GC_ADMIN_KEY = "",
+  GC_ORG_ID = "",
   GC_DRY_RUN = CFG.builtin?.kubectl?.dryRun === false ? "0" : "1",
   GC_HOLD_TIMEOUT_S = "300",
 } = process.env;
@@ -54,11 +55,12 @@ app.get("/healthz", (_req, res) => res.json({ ok: true, systems: core.connectedS
 // Admin: provision an agent and its connection token (returns the token once).
 app.post("/connect", async (req, res) => {
   if (!GC_ADMIN_KEY || bearer(req) !== GC_ADMIN_KEY) return res.status(401).json({ error: "admin key required" });
-  const { agent_id, ns = "default", trust = "guarded", budget_per_hour = null } = req.body || {};
+  const { agent_id, ns = "default", trust = "guarded", budget_per_hour = null, org_id = GC_ORG_ID } = req.body || {};
   if (!agent_id) return res.status(400).json({ error: "agent_id required" });
+  if (!org_id) return res.status(400).json({ error: "org_id required (set GC_ORG_ID or pass org_id) — every agent belongs to a company/org" });
   const token = "gck_" + randomUUID().replace(/-/g, "");
   const { error } = await db.from("agents").upsert(
-    { id: agent_id, name: agent_id, kind: "MCP agent", conn: "GroundControl (hosted)", ns, trust, budget_per_hour, token, status: "active" },
+    { id: agent_id, name: agent_id, kind: "MCP agent", conn: "GroundControl (hosted)", ns, trust, budget_per_hour, token, status: "active", org_id },
     { onConflict: "id" });
   if (error) return res.status(500).json({ error: error.message });
   const base = `${req.protocol}://${req.get("host")}`;

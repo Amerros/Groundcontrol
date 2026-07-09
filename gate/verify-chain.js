@@ -15,12 +15,18 @@ for (let from = 0; ; from += 1000) {
   events.push(...data);
   if (data.length < 1000) break;
 }
-const res = verifyChain(events);
-if (!res.ok) {
-  console.error(`✗ CHAIN BROKEN at seq ${res.brokenAt}: ${res.why} — the audit log was altered after the fact.`);
-  process.exit(2);
+// One chain per org — verify each independently.
+const byOrg = new Map();
+for (const e of events) { const k = e.org_id ?? "(none)"; (byOrg.get(k) ?? byOrg.set(k, []).get(k)).push(e); }
+let allOk = true, total = 0;
+for (const [org, evs] of byOrg) {
+  const res = verifyChain(evs);
+  total += evs.length;
+  if (!res.ok) { console.error(`✗ org ${org}: CHAIN BROKEN at seq ${res.brokenAt}: ${res.why}`); allOk = false; }
+  else console.log(`✓ org ${org}: intact — ${res.length} events, head ${res.head.slice(0, 16)}…`);
 }
-console.log(`✓ audit chain intact — ${res.length} events, head ${res.head.slice(0, 16)}…, genesis "${GENESIS}"`);
+if (!allOk) process.exit(2);
+console.log(`✓ all ${byOrg.size} org chain(s) intact — ${total} events total, genesis "${GENESIS}"`);
 
 const { data: actions } = await db.from("actions").select("agent_id,verdict,risk,actor,server,latency_ms");
 const by = (arr, k) => arr.reduce((m, x) => (m[x[k] ?? "—"] = (m[x[k] ?? "—"] ?? 0) + 1, m), {});
@@ -28,7 +34,7 @@ const human = actions.filter((a) => a.actor === "human").length;
 const lat = actions.filter((a) => a.latency_ms).map((a) => a.latency_ms);
 
 const md = `# GroundControl compliance report
-Generated ${new Date().toISOString()} — audit chain **intact** (${res.length} events, head \`${res.head}\`).
+Generated ${new Date().toISOString()} — audit chain **intact** across ${byOrg.size} org(s), ${total} events total.
 
 | | |
 |---|---|

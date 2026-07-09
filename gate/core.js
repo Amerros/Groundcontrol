@@ -24,19 +24,19 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
   // Risk intelligence: catalog defaults for configured systems, overridden by explicit cfg.riskOverrides.
   const riskOverrides = { ...overridesFor((cfg.upstreams ?? []).map((u) => u.name)), ...(cfg.riskOverrides ?? {}) };
 
-  // ---- shared reference data (cached) ----
-  const shared = { at: 0, policies: [], controls: { frozen: false } };
-  const agentCache = new Map(); // id → { at, row }
-  async function loadShared() {
-    if (Date.now() - shared.at < 3000) return shared;
+  // ---- shared reference data (cached PER ORG) ----
+  const sharedCache = new Map(); // org_id → { at, policies, controls }
+  const agentCache = new Map();  // id → { at, row }
+  async function loadShared(orgId) {
+    const hit = sharedCache.get(orgId);
+    if (hit && Date.now() - hit.at < 3000) return hit;
     const [p, c] = await Promise.all([
-      db.from("policies").select("*"),
-      db.from("controls").select("*").eq("id", 1).maybeSingle(),
+      db.from("policies").select("*").eq("org_id", orgId),
+      db.from("controls").select("*").eq("org_id", orgId).maybeSingle(),
     ]);
-    if (!p.error) shared.policies = p.data;
-    if (!c.error && c.data) shared.controls = c.data;
-    shared.at = Date.now();
-    return shared;
+    const entry = { at: Date.now(), policies: (!p.error && p.data) || [], controls: (!c.error && c.data) || { frozen: false } };
+    sharedCache.set(orgId, entry);
+    return entry;
   }
   async function loadAgent(id) {
     const hit = agentCache.get(id);
@@ -51,23 +51,24 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     return data;
   }
 
-  // ---- tamper-evident recorder (serialized so concurrent agents can't race the chain) ----
-  let chainHead = null;
+  // ---- tamper-evident recorder — one chain PER ORG (each tenant verifies its own) ----
+  const chainHeads = new Map(); // org_id → head hash
   let chainLock = Promise.resolve();
-  async function chainAppend(kind, actionId, payload) {
+  async function chainAppend(orgId, kind, actionId, payload) {
     let release;
     const prev = chainLock;
     chainLock = new Promise((r) => (release = r));
     await prev;
     try {
-      if (chainHead === null) {
-        const { data } = await db.from("audit_events").select("hash").order("seq", { ascending: false }).limit(1);
-        chainHead = data?.[0]?.hash ?? GENESIS;
+      let head = chainHeads.get(orgId);
+      if (head === undefined) {
+        const { data } = await db.from("audit_events").select("hash").eq("org_id", orgId).order("seq", { ascending: false }).limit(1);
+        head = data?.[0]?.hash ?? GENESIS;
       }
-      const hash = eventHash(chainHead, kind, actionId, payload);
-      const { error } = await db.from("audit_events").insert({ kind, action_id: actionId, payload, prev_hash: chainHead, hash });
+      const hash = eventHash(head, kind, actionId, payload);
+      const { error } = await db.from("audit_events").insert({ org_id: orgId, kind, action_id: actionId, payload, prev_hash: head, hash });
       if (error) { log("audit append failed:", error.message); return false; }
-      chainHead = hash;
+      chainHeads.set(orgId, hash);
       return true;
     } finally { release(); }
   }
@@ -122,11 +123,16 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       meta.factors = [...(meta.factors ?? []), mw];
       meta.risk = meta.score >= 70 ? "high" : meta.score >= 35 ? "medium" : "low";
     }
-    const { policies, controls } = await loadShared();
-    const agent = (await loadAgent(identity.agentId)) ?? { id: identity.agentId, ns: identity.ns, trust: "guarded", status: "active", token: null, budget_per_hour: null };
+    const agent = await loadAgent(identity.agentId);
+    // Multi-tenant: an agent MUST be provisioned to an org (created in the console).
+    // No org → we can't isolate its data, so we refuse. Fail closed.
+    if (!agent || !agent.org_id) {
+      return reply(`GroundControl DENIED: agent "${identity.agentId}" is not provisioned. Create it in the GroundControl console (it must belong to a company/org) before connecting.`, true);
+    }
+    const { policies, controls } = await loadShared(agent.org_id);
 
     if (agent.token && agent.token !== identity.presentedToken) {
-      await chainAppend("denied", null, { agent: agent.id, reason: "identity token mismatch" });
+      await chainAppend(agent.org_id, "denied", null, { agent: agent.id, reason: "identity token mismatch" });
       return reply(`GroundControl DENIED: identity token mismatch for agent "${agent.id}". This attempt was recorded.`, true);
     }
     db.from("agents").update({ last_seen: new Date().toISOString() }).eq("id", agent.id).then(() => {});
@@ -142,6 +148,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     if (meta.budgetExceeded && effect === "allow") { effect = "hold"; v.trace.push(`autonomy budget — ${agent.budget_per_hour}/h exceeded → escalate to HOLD`); v.policyName = "Autonomy budget"; }
 
     const row = {
+      org_id: agent.org_id,
       agent_id: agent.id, server: meta.server, tool: meta.tool, verb: meta.verb ?? meta.tool,
       cmd: meta.cmd, ns: meta.ns ?? null, risk: meta.risk, args: args ?? null,
       risk_score: meta.score ?? null, risk_factors: meta.factors ?? null,
@@ -153,7 +160,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     const { data: ins, error } = await db.from("actions").insert(row).select("id").single();
     if (error) return reply(`GroundControl: flight recorder unavailable (${error.message}) — refusing fail-open execution.`, true);
     const id = ins.id;
-    if (!(await chainAppend("proposed", id, { agent: agent.id, server: meta.server, tool: meta.tool, cmd: meta.cmd, risk: meta.risk, score: meta.score ?? null, session: identity.sessionId, verdict: row.verdict, policy: v.policyName })))
+    if (!(await chainAppend(agent.org_id, "proposed", id, { agent: agent.id, server: meta.server, tool: meta.tool, cmd: meta.cmd, risk: meta.risk, score: meta.score ?? null, session: identity.sessionId, verdict: row.verdict, policy: v.policyName })))
       return reply("GroundControl: audit chain unavailable — refusing fail-open execution.", true);
     log(`${agent.id} → [${meta.server}] ${meta.cmd} → ${effect.toUpperCase()} (${v.policyName})`);
 
@@ -164,7 +171,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     if (effect === "hold") {
       log(`holding ${id} — waiting up to ${holdTimeoutMs / 1000}s for a human…`);
       verdict = await waitForDecision(id);
-      await chainAppend("decided", id, { verdict, by: verdict === "expired" ? "timeout" : "human" });
+      await chainAppend(agent.org_id, "decided", id, { verdict, by: verdict === "expired" ? "timeout" : "human" });
       if (verdict === "denied") return reply(`GroundControl: a human operator DENIED this action. The decision is recorded. Do not retry; explain your goal to the operator instead.`, true);
       if (verdict === "expired") return reply(`GroundControl: clearance window expired (auto-deny). The action was NOT executed.`, true);
     }
@@ -172,11 +179,11 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       const out = await execute();
       const latency = Date.now() - t0;
       await db.from("actions").update({ output: String(out).slice(0, 8000), latency_ms: latency, verdict: verdict === "approved" ? "approved" : "cleared" }).eq("id", id);
-      await chainAppend("executed", id, { latency_ms: latency, ok: true });
+      await chainAppend(agent.org_id, "executed", id, { latency_ms: latency, ok: true });
       return reply((verdict === "approved" ? "GroundControl: APPROVED by human operator — executed.\n" : "") + out);
     } catch (e) {
       await db.from("actions").update({ output: String(e.message).slice(0, 2000), verdict: "error" }).eq("id", id);
-      await chainAppend("error", id, { error: String(e.message).slice(0, 500) });
+      await chainAppend(agent.org_id, "error", id, { error: String(e.message).slice(0, 500) });
       return reply(`Execution failed: ${e.message}`, true);
     }
   }
@@ -201,11 +208,12 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
 
   async function callTool(identity, name, args = {}) {
     if (name === "gate_status") {
-      const { policies, controls } = await loadShared();
       const agent = await loadAgent(identity.agentId);
+      if (!agent || !agent.org_id) return reply(JSON.stringify({ agent: identity.agentId, status: "not provisioned", note: "create this agent in the GroundControl console first" }, null, 2));
+      const { policies, controls } = await loadShared(agent.org_id);
       return reply(JSON.stringify({
-        agent: agent?.id ?? identity.agentId, trust: agent?.trust ?? "guarded", status: agent?.status ?? "active",
-        budget_per_hour: agent?.budget_per_hour ?? null, frozen: !!controls.frozen,
+        agent: agent.id, org: agent.org_id, trust: agent.trust ?? "guarded", status: agent.status ?? "active",
+        budget_per_hour: agent.budget_per_hour ?? null, frozen: !!controls.frozen,
         policies: policies.filter((p) => p.enabled).length, connected_systems: connectedSystems(), session: identity.sessionId,
       }, null, 2));
     }
