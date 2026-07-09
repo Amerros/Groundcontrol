@@ -1,0 +1,245 @@
+// GroundControl gate core — the shared engine behind both the stdio gateway
+// (one agent per process) and the hosted HTTP gateway (many agents, one process).
+// Identity is resolved per connection; everything else — upstream proxying, risk
+// scoring, policy evaluation, the approval wait, and the tamper-evident chain — is
+// identical no matter how the agent connected.
+
+import { spawn } from "node:child_process";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { READS, classify as classifyKubectl, evaluateV2 } from "./policy.js";
+import { scoreTool, scoreKubectl, maintenanceWindowFactor } from "./classify.js";
+import { GENESIS, eventHash } from "./chain.js";
+import { overridesFor } from "./catalog.js";
+
+const reply = (text, isError = false) => ({ content: [{ type: "text", text }], isError });
+const tokenize = (cmd) => { const out = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m; while ((m = re.exec(cmd))) out.push(m[1] ?? m[2] ?? m[3]); return out; };
+const FORBIDDEN = ["--kubeconfig", "--token", "--server", "--as", "--as-group"];
+
+export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
+  const upstreams = new Map();   // name → Client
+  const toolIndex = new Map();   // exposedName → { server, tool, description, inputSchema }
+  // Risk intelligence: catalog defaults for configured systems, overridden by explicit cfg.riskOverrides.
+  const riskOverrides = { ...overridesFor((cfg.upstreams ?? []).map((u) => u.name)), ...(cfg.riskOverrides ?? {}) };
+
+  // ---- shared reference data (cached) ----
+  const shared = { at: 0, policies: [], controls: { frozen: false } };
+  const agentCache = new Map(); // id → { at, row }
+  async function loadShared() {
+    if (Date.now() - shared.at < 3000) return shared;
+    const [p, c] = await Promise.all([
+      db.from("policies").select("*"),
+      db.from("controls").select("*").eq("id", 1).maybeSingle(),
+    ]);
+    if (!p.error) shared.policies = p.data;
+    if (!c.error && c.data) shared.controls = c.data;
+    shared.at = Date.now();
+    return shared;
+  }
+  async function loadAgent(id) {
+    const hit = agentCache.get(id);
+    if (hit && Date.now() - hit.at < 3000) return hit.row;
+    const { data } = await db.from("agents").select("*").eq("id", id).maybeSingle();
+    agentCache.set(id, { at: Date.now(), row: data });
+    return data;
+  }
+  async function agentByToken(token) {
+    if (!token) return null;
+    const { data } = await db.from("agents").select("*").eq("token", token).maybeSingle();
+    return data;
+  }
+
+  // ---- tamper-evident recorder (serialized so concurrent agents can't race the chain) ----
+  let chainHead = null;
+  let chainLock = Promise.resolve();
+  async function chainAppend(kind, actionId, payload) {
+    let release;
+    const prev = chainLock;
+    chainLock = new Promise((r) => (release = r));
+    await prev;
+    try {
+      if (chainHead === null) {
+        const { data } = await db.from("audit_events").select("hash").order("seq", { ascending: false }).limit(1);
+        chainHead = data?.[0]?.hash ?? GENESIS;
+      }
+      const hash = eventHash(chainHead, kind, actionId, payload);
+      const { error } = await db.from("audit_events").insert({ kind, action_id: actionId, payload, prev_hash: chainHead, hash });
+      if (error) { log("audit append failed:", error.message); return false; }
+      chainHead = hash;
+      return true;
+    } finally { release(); }
+  }
+
+  // ---- upstreams ----
+  async function connectUpstreams() {
+    for (const u of cfg.upstreams ?? []) {
+      if (u.enabled === false) continue;
+      try {
+        const client = new Client({ name: `gc-gateway-${u.name}`, version: "0.3.0" });
+        await client.connect(new StdioClientTransport({ command: u.command, args: u.args ?? [], env: { ...process.env, ...(u.env ?? {}) } }));
+        const { tools } = await client.listTools();
+        for (const t of tools) toolIndex.set(`${u.name}__${t.name}`, { server: u.name, tool: t.name, description: t.description ?? "", inputSchema: t.inputSchema ?? { type: "object" } });
+        upstreams.set(u.name, client);
+        log(`upstream "${u.name}" connected — ${tools.length} tools gated`);
+      } catch (e) {
+        log(`upstream "${u.name}" FAILED: ${e.message} — its tools are unavailable (fail-closed)`);
+      }
+    }
+  }
+  const connectedSystems = () => ["kubernetes(builtin)", ...upstreams.keys()];
+
+  function runKubectl(argv) {
+    return new Promise((resolve) => {
+      if (dryRun) return resolve(`[dry-run] kubectl ${argv.join(" ")} — no cluster attached, command not executed.`);
+      const child = spawn("kubectl", argv, { shell: false, windowsHide: true });
+      let out = ""; const cap = (d) => { if (out.length < 12000) out += d.toString(); };
+      child.stdout.on("data", cap); child.stderr.on("data", cap);
+      child.on("error", (e) => resolve(`kubectl not runnable: ${e.message}`));
+      child.on("close", (code) => resolve(out.trim() || `(exit ${code})`));
+      setTimeout(() => { try { child.kill(); } catch {} }, 60000);
+    });
+  }
+
+  async function waitForDecision(actionId) {
+    const deadline = Date.now() + holdTimeoutMs;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const { data } = await db.from("actions").select("verdict").eq("id", actionId).single();
+      if (data && data.verdict !== "hold") return data.verdict;
+    }
+    await db.from("actions").update({ verdict: "expired", actor: "policy", decided_at: new Date().toISOString() }).eq("id", actionId).eq("verdict", "hold");
+    return "expired";
+  }
+
+  // ---- the gate. identity = { agentId, ns, presentedToken, sessionId } ----
+  async function gated(identity, meta, args, execute) {
+    const t0 = Date.now();
+    const mw = maintenanceWindowFactor(cfg.maintenanceWindowUTC);
+    if (mw && meta.score != null) {
+      meta.score = Math.min(100, meta.score + 10);
+      meta.factors = [...(meta.factors ?? []), mw];
+      meta.risk = meta.score >= 70 ? "high" : meta.score >= 35 ? "medium" : "low";
+    }
+    const { policies, controls } = await loadShared();
+    const agent = (await loadAgent(identity.agentId)) ?? { id: identity.agentId, ns: identity.ns, trust: "guarded", status: "active", token: null, budget_per_hour: null };
+
+    if (agent.token && agent.token !== identity.presentedToken) {
+      await chainAppend("denied", null, { agent: agent.id, reason: "identity token mismatch" });
+      return reply(`GroundControl DENIED: identity token mismatch for agent "${agent.id}". This attempt was recorded.`, true);
+    }
+    db.from("agents").update({ last_seen: new Date().toISOString() }).eq("id", agent.id).then(() => {});
+
+    if (agent.budget_per_hour != null) {
+      const { count } = await db.from("actions").select("id", { count: "exact", head: true })
+        .eq("agent_id", agent.id).gte("ts", new Date(Date.now() - 3600e3).toISOString());
+      if ((count ?? 0) >= agent.budget_per_hour) meta.budgetExceeded = true;
+    }
+
+    const v = evaluateV2(meta, agent, policies, controls);
+    let effect = v.effect;
+    if (meta.budgetExceeded && effect === "allow") { effect = "hold"; v.trace.push(`autonomy budget — ${agent.budget_per_hour}/h exceeded → escalate to HOLD`); v.policyName = "Autonomy budget"; }
+
+    const row = {
+      agent_id: agent.id, server: meta.server, tool: meta.tool, verb: meta.verb ?? meta.tool,
+      cmd: meta.cmd, ns: meta.ns ?? null, risk: meta.risk, args: args ?? null,
+      risk_score: meta.score ?? null, risk_factors: meta.factors ?? null,
+      reason: args?.reason ?? null, policy_name: v.policyName, trace: v.trace, session_id: identity.sessionId,
+      verdict: effect === "allow" ? "cleared" : effect === "deny" ? "denied" : "hold",
+      actor: effect === "hold" ? null : "policy",
+      decided_at: effect === "hold" ? null : new Date().toISOString(),
+    };
+    const { data: ins, error } = await db.from("actions").insert(row).select("id").single();
+    if (error) return reply(`GroundControl: flight recorder unavailable (${error.message}) — refusing fail-open execution.`, true);
+    const id = ins.id;
+    if (!(await chainAppend("proposed", id, { agent: agent.id, server: meta.server, tool: meta.tool, cmd: meta.cmd, risk: meta.risk, score: meta.score ?? null, session: identity.sessionId, verdict: row.verdict, policy: v.policyName })))
+      return reply("GroundControl: audit chain unavailable — refusing fail-open execution.", true);
+    log(`${agent.id} → [${meta.server}] ${meta.cmd} → ${effect.toUpperCase()} (${v.policyName})`);
+
+    if (effect === "deny")
+      return reply(`GroundControl DENIED by "${v.policyName}".\nThis action is not permitted for agent "${agent.id}". The refusal was recorded in the audit chain. Do not retry; choose a compliant alternative or ask the operator.`, true);
+
+    let verdict = row.verdict;
+    if (effect === "hold") {
+      log(`holding ${id} — waiting up to ${holdTimeoutMs / 1000}s for a human…`);
+      verdict = await waitForDecision(id);
+      await chainAppend("decided", id, { verdict, by: verdict === "expired" ? "timeout" : "human" });
+      if (verdict === "denied") return reply(`GroundControl: a human operator DENIED this action. The decision is recorded. Do not retry; explain your goal to the operator instead.`, true);
+      if (verdict === "expired") return reply(`GroundControl: clearance window expired (auto-deny). The action was NOT executed.`, true);
+    }
+    try {
+      const out = await execute();
+      const latency = Date.now() - t0;
+      await db.from("actions").update({ output: String(out).slice(0, 8000), latency_ms: latency, verdict: verdict === "approved" ? "approved" : "cleared" }).eq("id", id);
+      await chainAppend("executed", id, { latency_ms: latency, ok: true });
+      return reply((verdict === "approved" ? "GroundControl: APPROVED by human operator — executed.\n" : "") + out);
+    } catch (e) {
+      await db.from("actions").update({ output: String(e.message).slice(0, 2000), verdict: "error" }).eq("id", id);
+      await chainAppend("error", id, { error: String(e.message).slice(0, 500) });
+      return reply(`Execution failed: ${e.message}`, true);
+    }
+  }
+
+  function addReason(schema) {
+    const s = JSON.parse(JSON.stringify(schema ?? { type: "object" }));
+    s.properties = s.properties ?? {};
+    if (!s.properties.reason) s.properties.reason = { type: "string", description: "Why you need this action — shown to the human operator if held" };
+    return s;
+  }
+  function toolDefs() {
+    const tools = [];
+    if (cfg.builtin?.kubectl?.enabled !== false) tools.push({
+      name: "kubectl",
+      description: "Run a kubectl command THROUGH the GroundControl gate. Reads usually auto-clear; risky actions may pause for human approval (this call waits) or be denied. Always pass `reason` — the operator sees it in the approval queue.",
+      inputSchema: { type: "object", properties: { command: { type: "string", description: "Full kubectl command" }, reason: { type: "string", description: "Why you need this — shown to the human operator" } }, required: ["command"] },
+    });
+    for (const [exposed, t] of toolIndex) tools.push({ name: exposed, description: `[gated via GroundControl — may pause for human approval] ${t.description}`, inputSchema: addReason(t.inputSchema) });
+    tools.push({ name: "gate_status", description: "This agent's standing with GroundControl: identity, trust, budget, policies, connected systems.", inputSchema: { type: "object", properties: {} } });
+    return tools;
+  }
+
+  async function callTool(identity, name, args = {}) {
+    if (name === "gate_status") {
+      const { policies, controls } = await loadShared();
+      const agent = await loadAgent(identity.agentId);
+      return reply(JSON.stringify({
+        agent: agent?.id ?? identity.agentId, trust: agent?.trust ?? "guarded", status: agent?.status ?? "active",
+        budget_per_hour: agent?.budget_per_hour ?? null, frozen: !!controls.frozen,
+        policies: policies.filter((p) => p.enabled).length, connected_systems: connectedSystems(), session: identity.sessionId,
+      }, null, 2));
+    }
+    if (name === "kubectl") {
+      let argv = tokenize(String(args.command ?? "").trim());
+      if (argv[0] === "kubectl") argv = argv.slice(1);
+      if (!argv.length) return reply("GroundControl: empty command.", true);
+      const bad = argv.find((a) => FORBIDDEN.some((f) => a === f || a.startsWith(f + "=")));
+      if (bad) return reply(`GroundControl DENIED: flag ${bad} is not allowed through the gate.`, true);
+      const { verb, ns } = classifyKubectl(argv);
+      const sc = scoreKubectl(verb, ns, READS);
+      return gated(identity, { server: "kubernetes", tool: "kubectl", cmd: "kubectl " + argv.join(" "), verb, ns, risk: sc.level, score: sc.score, factors: sc.factors }, args, async () => runKubectl(argv));
+    }
+    const t = toolIndex.get(name);
+    if (!t) return reply(`Unknown tool "${name}".`, true);
+    const { reason, ...fwd } = args;
+    const sc = scoreTool(t.server, t.tool, fwd, riskOverrides);
+    return gated(identity, { server: t.server, tool: t.tool, cmd: `${t.server}.${t.tool}(${JSON.stringify(fwd).slice(0, 160)})`, risk: sc.level, score: sc.score, factors: sc.factors }, args, async () => {
+      const res = await upstreams.get(t.server).callTool({ name: t.tool, arguments: fwd });
+      return (res.content ?? []).map((c) => c.type === "text" ? c.text : `[${c.type}]`).join("\n") || "(no output)";
+    });
+  }
+
+  // Build a fresh MCP Server bound to one agent identity (used per stdio process or per HTTP session).
+  function buildServer(identity) {
+    const server = new Server({ name: "groundcontrol-gateway", version: "0.3.0" }, { capabilities: { tools: {} } });
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolDefs() }));
+    server.setRequestHandler(CallToolRequestSchema, async (req) => callTool(identity, req.params.name, req.params.arguments ?? {}));
+    return server;
+  }
+
+  async function ensureAgent(id, ns, extra = {}) {
+    await db.from("agents").upsert({ id, name: id, kind: "MCP agent", conn: "GroundControl gateway", ns, ...extra }, { onConflict: "id", ignoreDuplicates: true });
+  }
+
+  return { connectUpstreams, buildServer, ensureAgent, agentByToken, connectedSystems, toolDefs, callTool, gated, upstreams, toolIndex };
+}

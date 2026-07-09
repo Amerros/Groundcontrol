@@ -1,0 +1,25 @@
+# secrets — NEVER commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.json
+
+# node
+node_modules/
+npm-debug.log*
+package-lock.json
+
+# build / intermediate media
+demo/*.webm
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# generated reports
+gate/compliance-report.md
+docs/compliance-report.md

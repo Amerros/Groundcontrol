@@ -1,0 +1,23 @@
+{
+  "name": "groundcontrol-gate",
+  "version": "0.3.0",
+  "description": "GroundControl gate — identity & policy layer for AI agents. MCP gateway (stdio + hosted HTTP) with risk scoring, human approvals, and a tamper-evident audit chain.",
+  "type": "module",
+  "main": "gateway.js",
+  "scripts": {
+    "start": "node gateway.js",
+    "hosted": "node gateway-http.js",
+    "demo": "node demo-agent-v2.js",
+    "test:http": "node test-http.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@supabase/supabase-js": "2.45.4",
+    "dotenv": "^16.4.0",
+    "express": "^4.22.2",
+    "zod": "^3.23.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

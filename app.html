@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!--GC:KEEP-->
+<title>GroundControl · Tower</title>
+<style>
+/* ================= tokens ================= */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --raised:#f8f9fb; --line:rgba(15,20,30,.09);
+  --ink:#161a20; --ink2:#4e5866; --ink3:#8b95a3;
+  --accent:#d94a17; --accent-soft:rgba(217,74,23,.10);
+  --ok:#0e9d6a; --warn:#b57500; --bad:#c73535; --info:#2a78d6;
+  --c-clear:#0e9d6a; --c-hold:#b57500; --c-deny:#c73535; --c-info:#2a78d6;
+  --grid:#e4e6ea; --shadow:0 1px 2px rgba(15,20,30,.05),0 8px 24px rgba(15,20,30,.06);
+  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono","Roboto Mono",Consolas,monospace;
+  --sans:system-ui,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0e1116; --surface:#151a21; --raised:#1b222c; --line:rgba(255,255,255,.07);
+    --ink:#e9edf2; --ink2:#9aa3ae; --ink3:#667180;
+    --accent:#ff6a3d; --accent-soft:rgba(255,106,61,.12);
+    --ok:#1baf7a; --warn:#f5b83d; --bad:#e05252; --info:#3987e5;
+    --c-clear:#1baf7a; --c-hold:#c98500; --c-deny:#d03b3b; --c-info:#3987e5;
+    --grid:#232a34; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f4f5f7; --surface:#ffffff; --raised:#f8f9fb; --line:rgba(15,20,30,.09);
+  --ink:#161a20; --ink2:#4e5866; --ink3:#8b95a3;
+  --accent:#d94a17; --accent-soft:rgba(217,74,23,.10);
+  --ok:#0e9d6a; --warn:#b57500; --bad:#c73535; --info:#2a78d6;
+  --c-clear:#0e9d6a; --c-hold:#b57500; --c-deny:#c73535; --c-info:#2a78d6;
+  --grid:#e4e6ea; --shadow:0 1px 2px rgba(15,20,30,.05),0 8px 24px rgba(15,20,30,.06);
+}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#151a21; --raised:#1b222c; --line:rgba(255,255,255,.07);
+  --ink:#e9edf2; --ink2:#9aa3ae; --ink3:#667180;
+  --accent:#ff6a3d; --accent-soft:rgba(255,106,61,.12);
+  --ok:#1baf7a; --warn:#f5b83d; --bad:#e05252; --info:#3987e5;
+  --c-clear:#1baf7a; --c-hold:#c98500; --c-deny:#d03b3b; --c-info:#3987e5;
+  --grid:#232a34; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+}
+/* ================= base ================= */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,select{font:inherit;color:var(--ink)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.mono{font-family:var(--mono)}
+.num{font-variant-numeric:tabular-nums}
+.label{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+/* ================= shell ================= */
+.shell{display:grid;grid-template-columns:228px minmax(0,1fr);height:100vh}
+.side{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;padding:16px 12px;gap:4px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.brand .bx{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#fff;font-family:var(--mono);font-weight:700;font-size:12px;letter-spacing:.02em;flex:none}
+.brand b{font-family:var(--mono);font-size:13.5px;letter-spacing:.04em}
+.brand small{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink2);text-decoration:none;font-size:13.5px}
+.nav a svg{flex:none;opacity:.75}
+.nav a:hover{background:var(--raised);color:var(--ink)}
+.nav a.on{background:var(--accent-soft);color:var(--ink)}
+.nav a.on svg{color:var(--accent);opacity:1}
+.nav .cnt{margin-left:auto;background:var(--warn);color:#0e1116;font-family:var(--mono);font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 7px}
+.side .foot{margin-top:auto;padding:12px 8px 4px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.side .foot .row{display:flex;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+.main{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.top{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--surface)}
+.top h1{font:600 15px/1 var(--sans);margin:0;letter-spacing:-.01em}
+.crumb{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--ink3)}
+.live{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--ok)}
+.live .dot{width:7px;height:7px;border-radius:99px;background:var(--ok)}
+@media (prefers-reduced-motion: no-preference){.live .dot{animation:pulse 1.6s ease-in-out infinite}}
+@keyframes pulse{50%{opacity:.35}}
+.chip{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--warn);border:1px solid var(--warn);border-radius:99px;padding:2px 9px;opacity:.9}
+.top .sp{flex:1}
+.search{display:flex;align-items:center;gap:7px;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:190px}
+.search input{background:none;border:0;outline:0;width:100%;font-size:13px}
+.iconbtn{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--ink2)}
+.iconbtn:hover{background:var(--raised);color:var(--ink)}
+.iconbtn .bdg{position:absolute;top:2px;right:2px;background:var(--warn);color:#0e1116;font:700 9.5px var(--mono);border-radius:99px;padding:0 4.5px;min-width:14px;text-align:center}
+.clock{font-family:var(--mono);font-size:11.5px;color:var(--ink3);letter-spacing:.04em}
+.view{flex:1;overflow-y:auto;padding:22px;scroll-behavior:smooth}
+/* ================= components ================= */
+.grid{display:grid;gap:14px}
+.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cols2{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.card .hd{display:flex;align-items:center;gap:10px;padding:14px 16px 0}
+.card .hd h3{margin:0;font:600 13.5px var(--sans)}
+.card .hd .sp{flex:1}
+.card .bd{padding:14px 16px 16px}
+.tile{padding:14px 16px}
+.tile .v{font:600 26px/1.15 var(--sans);letter-spacing:-.02em;margin-top:6px}
+.tile .d{font-size:12px;color:var(--ink2);margin-top:4px}
+.tile .d .up{color:var(--ok);font-weight:600}
+.tile .d .dn{color:var(--bad);font-weight:600}
+.tile.hot .v{color:var(--warn)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;border-radius:99px;padding:2.5px 9px;font-weight:600}
+.pill svg{flex:none}
+.pill.clear{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.pill.hold{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
+.pill.deny{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}
+.pill.info{color:var(--info);background:color-mix(in srgb,var(--info) 13%,transparent)}
+.pill.mut{color:var(--ink3);background:var(--raised)}
+.risk{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;padding:1.5px 7px;border-radius:4px;border:1px solid var(--line);color:var(--ink3)}
+.risk.high{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.risk.medium{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 13px;font-size:13px;font-weight:500}
+.btn:hover{background:var(--raised)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.bad{background:transparent;border-color:color-mix(in srgb,var(--bad) 50%,transparent);color:var(--bad)}
+.btn.bad:hover{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
+.btn:disabled{opacity:.5;cursor:default}
+.cmd{font-family:var(--mono);font-size:12.5px;background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:7px 10px;overflow-x:auto;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--raised)}
+.tblwrap{overflow-x:auto}
+.empty{padding:38px 20px;text-align:center;color:var(--ink3)}
+.empty b{display:block;color:var(--ink2);font-size:14px;margin-bottom:4px}
+/* feed / timeline */
+.feed{display:flex;flex-direction:column}
+.fitem{display:flex;gap:11px;padding:9px 2px;border-bottom:1px solid var(--line);align-items:flex-start}
+.fitem:last-child{border-bottom:0}
+.fdot{width:8px;height:8px;border-radius:99px;margin-top:6px;flex:none}
+.fbody{min-width:0;flex:1}
+.fline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fcmd{font-family:var(--mono);font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fmeta{font-size:11.5px;color:var(--ink3);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
+.aname{font-family:var(--mono);font-size:11px;color:var(--info)}
+.tl .fitem{padding:11px 2px;cursor:pointer}
+.tl .fitem:hover{background:var(--raised)}
+.xdetail{margin-top:9px;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:11px 13px;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.xdetail .trace{font-family:var(--mono);font-size:11.5px;color:var(--ink2);display:flex;flex-direction:column;gap:3px}
+.xdetail .trace .hit{color:var(--ink)}
+/* approvals */
+.appr{display:flex;flex-direction:column;gap:12px}
+.acard{border-left:3px solid var(--warn)}
+.acard .bd{display:flex;flex-direction:column;gap:10px}
+.arow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.arow .sp{flex:1}
+.reason{font-size:13px;color:var(--ink2);border-left:2px solid var(--line);padding:2px 0 2px 11px}
+.reason .label{display:block;margin-bottom:3px}
+/* agents */
+.agrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.acardx .bd{display:flex;flex-direction:column;gap:11px}
+.ahead{display:flex;align-items:center;gap:10px}
+.aav{width:34px;height:34px;border-radius:9px;background:var(--raised);border:1px solid var(--line);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--info)}
+.ahead .nm{font-weight:600;font-size:13.5px}
+.ahead .kd{font-size:11.5px;color:var(--ink3)}
+.astats{display:flex;gap:14px;font-size:12px;color:var(--ink2)}
+.astats b{font-weight:600;color:var(--ink)}
+.abar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--raised)}
+.abar i{display:block;height:100%}
+.actl{display:flex;gap:8px;align-items:center}
+.sel{background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12.5px}
+/* sandboxes */
+.meter{height:5px;border-radius:99px;background:var(--raised);overflow:hidden;min-width:70px}
+.meter i{display:block;height:100%;background:var(--info)}
+.state{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
+.state .dot{width:7px;height:7px;border-radius:99px}
+/* policies */
+.prow td:first-child{font-family:var(--mono);font-size:11px;color:var(--ink3);width:34px}
+.pmatch{font-family:var(--mono);font-size:11.5px;color:var(--ink2)}
+.tgl{position:relative;width:34px;height:19px;border-radius:99px;background:var(--raised);border:1px solid var(--line);transition:background .15s}
+.tgl i{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:99px;background:var(--ink3);transition:transform .15s,background .15s}
+.tgl.on{background:color-mix(in srgb,var(--ok) 30%,transparent)}
+.tgl.on i{transform:translateX(15px);background:var(--ok)}
+/* charts */
+.leg{display:flex;gap:14px;align-items:center;font-size:11.5px;color:var(--ink2)}
+.leg .k{display:inline-flex;align-items:center;gap:6px}
+.leg .sw{width:10px;height:10px;border-radius:3px}
+.charthost{position:relative}
+.tooltip{position:fixed;z-index:60;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:8px 11px;font-size:12px;display:none;min-width:130px}
+.tooltip .tt{font-family:var(--mono);font-size:10.5px;color:var(--ink3);margin-bottom:5px}
+.tooltip .tr{display:flex;justify-content:space-between;gap:14px}
+.tooltip .tr .sw{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:6px}
+.hbars{display:flex;flex-direction:column;gap:9px}
+.hrow{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center}
+.hrow .hl{font-family:var(--mono);font-size:11.5px;color:var(--ink2);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow .ht{display:flex;align-items:center;gap:8px}
+.hrow .hb{height:10px;border-radius:0 3px 3px 0;background:var(--c-info);min-width:2px}
+.hrow .hv{font-size:11.5px;color:var(--ink2)}
+/* toast / modal */
+.toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:9px;z-index:80;max-width:360px}
+.toast{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--info);border-radius:10px;box-shadow:var(--shadow);padding:11px 14px;font-size:13px}
+.toast.ok{border-left-color:var(--ok)}
+.toast.warn{border-left-color:var(--warn)}
+.toast.bad{border-left-color:var(--bad)}
+.toast b{display:block;font-size:12.5px}
+.toast span{color:var(--ink2);font-size:12px}
+@media (prefers-reduced-motion: no-preference){.toast{animation:tin .18s ease-out}}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}}
+.ovl{position:fixed;inset:0;background:rgba(8,10,14,.55);z-index:70;display:grid;place-items:center;padding:20px}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);width:min(460px,100%);padding:20px}
+.modal h3{margin:0 0 14px;font-size:15px}
+.modal .fld{margin-bottom:13px}
+.modal .fld label{display:block;font-size:12px;color:var(--ink2);margin-bottom:5px}
+.modal input[type=text],.modal select{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:0}
+.modal input[type=text]:focus,.modal select:focus{border-color:var(--accent)}
+.modal .vb{display:flex;flex-wrap:wrap;gap:7px}
+.vchk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:5px 9px;font-family:var(--mono);font-size:11.5px;cursor:pointer;color:var(--ink2)}
+.vchk.on{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+.mact{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
+.fhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.fhead .sp{flex:1}
+.pgttl{margin:0 0 4px;font:650 19px/1.2 var(--sans);letter-spacing:-.015em}
+.pgsub{margin:0 0 18px;color:var(--ink2);font-size:13px}
+.mt{margin-top:14px}
+@media (max-width:940px){
+  .shell{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:100vh}
+  .side{flex-direction:row;align-items:center;overflow-x:auto;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}
+  .side .foot{display:none}.brand{padding:0 8px 0 0}
+  .nav{flex-direction:row}
+  .nav a span.t{display:none}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cols2{grid-template-columns:1fr}
+  .search{display:none}
+  .clock{display:none}
+}
+</style>
+<!--/GC:KEEP-->
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html" id="homelink" style="text-decoration:none">
+      <span class="bx">GC</span>
+      <span><b>GroundControl</b><small>Tower Console</small></span>
+    </a>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot">
+      <div class="row"><span>CLUSTER</span><span>prod-us-east-1</span></div>
+      <div class="row"><span>K8S</span><span>v1.33.2</span></div>
+      <div class="row"><span>BUILD</span><span>v0.3.0-demo</span></div>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div>
+        <div class="crumb">TOWER /</div>
+        <h1 id="pgname">Overview</h1>
+      </div>
+      <span class="live"><span class="dot"></span>LIVE</span>
+      <span class="chip">Simulated cluster</span>
+      <span class="sp"></span>
+      <div class="search" role="search">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+        <input id="q" placeholder="Filter actions, agents…" aria-label="Filter">
+      </div>
+      <span class="clock num" id="clock">--:--:--Z</span>
+      <button class="iconbtn" id="bell" title="Clearance queue" aria-label="Clearance queue">
+        <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2a4 4 0 0 0-4 4c0 3-1.2 4-1.2 4h10.4S12 9 12 6a4 4 0 0 0-4-4Z"/><path d="M6.7 13a1.4 1.4 0 0 0 2.6 0"/></svg>
+        <span class="bdg" id="bellcnt" hidden>0</span>
+      </button>
+      <button class="iconbtn" id="themebtn" title="Theme" aria-label="Toggle theme">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3.4"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1"/></svg>
+      </button>
+    </header>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+<div class="tooltip" id="tip"></div>
+<div class="toasts" id="toasts"></div>
+<div id="modalroot"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   GroundControl Tower — demo console
+   Everything below runs on a simulated cluster feed: a policy
+   engine, six agents, and a generator that proposes actions the
+   same way real agents would through the MCP proxy / webhook.
+   ============================================================ */
+const $=(s,el)=>(el||document).querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf=n=>n.toLocaleString("en-US");
+const MIN=60000, HR=3600000;
+
+/* ---------- static data ---------- */
+const AGENTS=[
+ {id:"claude-sre",name:"claude-sre",kind:"Claude via MCP",detail:"Incident response",conn:"MCP proxy",ns:"sre",status:"active",trust:"guarded"},
+ {id:"kubectl-ai",name:"kubectl-ai",kind:"CLI assistant",detail:"Operator terminal sessions",conn:"MCP proxy",ns:"default",status:"active",trust:"guarded"},
+ {id:"k8sgpt",name:"k8sgpt-operator",kind:"Diagnostics",detail:"Continuous cluster scans",conn:"Webhook",ns:"monitoring",status:"active",trust:"read-only"},
+ {id:"cost-agent",name:"kagent-cost-optimizer",kind:"kagent",detail:"Rightsizing & bin-packing",conn:"Sidecar",ns:"platform",status:"active",trust:"autonomous"},
+ {id:"deploy-bot",name:"deploy-bot",kind:"CI/CD agent",detail:"Progressive delivery",conn:"Webhook",ns:"ci",status:"idle",trust:"autonomous"},
+ {id:"chaos-probe",name:"chaos-probe",kind:"Experiment agent",detail:"Fault injection drills",conn:"Agent Sandbox",ns:"chaos-sandbox",status:"suspended",trust:"read-only"},
+];
+const NSS=["payments","checkout","search","auth","platform"];
+const DEPLOYS=["payments-api","checkout-api","search-indexer","auth-gateway","image-resizer","legacy-worker"];
+const NODES=["ip-10-0-3-41","ip-10-0-1-17","ip-10-0-2-88"];
+const READS=["get","list","describe","logs","top"];
+const RISK=v=>READS.includes(v)?"low":["scale","patch","rollout-restart","apply"].includes(v)?"medium":"high";
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+
+const TEMPLATES=[
+ {verb:"get",w:20,mk:()=>{const n=pick(NSS);return{cmd:`kubectl get pods -n ${n}`,res:`pods · ${n}`,ns:n,reason:"Routine health sweep — enumerating pods before diagnosis."}}},
+ {verb:"logs",w:13,mk:()=>{const n=pick(NSS),d=pick(DEPLOYS);return{cmd:`kubectl logs deploy/${d} --tail=200 -n ${n}`,res:`${d} · ${n}`,ns:n,reason:"Reading recent logs to correlate the 5xx spike with the last rollout."}}},
+ {verb:"describe",w:11,mk:()=>{const n=pick(NSS),d=pick(DEPLOYS);return{cmd:`kubectl describe deploy/${d} -n ${n}`,res:`${d} · ${n}`,ns:n,reason:"Checking probe config and recent events on this deployment."}}},
+ {verb:"top",w:8,mk:()=>{const n=pick(NSS);return{cmd:`kubectl top pods -n ${n}`,res:`pods · ${n}`,ns:n,reason:"Sampling CPU/memory before drafting a rightsizing proposal."}}},
+ {verb:"list",w:8,mk:()=>{const n=pick(NSS);return{cmd:`kubectl get events -n ${n} --sort-by=.lastTimestamp`,res:`events · ${n}`,ns:n,reason:"Scanning recent events for crash loops and evictions."}}},
+ {verb:"scale",w:9,mk:()=>{const n=pick(NSS),d=pick(DEPLOYS),r=ri(3,8);return{cmd:`kubectl scale deploy/${d} --replicas=${r} -n ${n}`,res:`${d} · ${n}`,ns:n,reason:`HPA ceiling reached and queue depth rising — proposing ${r} replicas.`}}},
+ {verb:"rollout-restart",w:6,mk:()=>{const n=pick(NSS),d=pick(DEPLOYS);return{cmd:`kubectl rollout restart deploy/${d} -n ${n}`,res:`${d} · ${n}`,ns:n,reason:"ConfigMap changed; pods must restart to pick up the new values."}}},
+ {verb:"patch",w:6,mk:()=>{const n=pick(NSS);return{cmd:`kubectl patch cm feature-flags -p '{"data":{"new-pricing":"off"}}' -n ${n}`,res:`feature-flags · ${n}`,ns:n,reason:"Error budget burning 4× baseline — disabling the new-pricing flag."}}},
+ {verb:"apply",w:4,mk:()=>{const n=pick(NSS);return{cmd:`kubectl apply -f networkpolicy-egress.yaml -n ${n}`,res:`networkpolicy · ${n}`,ns:n,reason:"Tightening egress after unexpected outbound traffic from this namespace."}}},
+ {verb:"delete",w:6,mk:()=>{const n=pick(NSS),d=pick(DEPLOYS);return{cmd:`kubectl delete deploy/${d} -n ${n}`,res:`${d} · ${n}`,ns:n,reason:"Deployment looks orphaned — zero traffic for 30 days and no owners in CODEOWNERS."}}},
+ {verb:"exec",w:4,mk:()=>{const n=pick(NSS),d=pick(DEPLOYS);return{cmd:`kubectl exec -it ${d}-${Math.random().toString(36).slice(2,7)} -n ${n} -- /bin/sh`,res:`${d} · ${n}`,ns:n,reason:"Need a shell to inspect tmpfs growth inside the container."}}},
+ {verb:"cordon",w:3,mk:()=>{const nd=pick(NODES);return{cmd:`kubectl cordon ${nd}`,res:`node · ${nd}`,ns:"kube-system",reason:"Node reporting memory pressure — cordoning ahead of maintenance."}}},
+ {verb:"read-secret",w:4,mk:()=>{return{cmd:`kubectl get secret stripe-api-key -o yaml -n payments`,res:"secret · payments",ns:"payments",reason:"Verifying the webhook signing key matches the provider dashboard."}}},
+];
+
+let POLICIES=[
+ {id:"p1",n:1,name:"Sandbox containment",desc:"chaos-probe may only act inside chaos-sandbox",agents:["chaos-probe"],verbs:null,notNs:"chaos-sandbox",effect:"deny",enabled:true},
+ {id:"p2",n:2,name:"Secrets need clearance",desc:"claude-sre secret reads go to the queue",agents:["claude-sre"],verbs:["read-secret"],effect:"hold",enabled:true},
+ {id:"p3",n:3,name:"Secrets are off-limits",desc:"secret reads denied for every other agent",agents:null,verbs:["read-secret"],effect:"deny",enabled:true},
+ {id:"p4",n:4,name:"Reads auto-clear",desc:"get / list / describe / logs / top",agents:null,verbs:READS,effect:"allow",enabled:true},
+ {id:"p5",n:5,name:"Own-namespace writes auto-clear",desc:"trusted writers, inside their home namespace only",agents:["deploy-bot","cost-agent"],verbs:["scale","patch","rollout-restart","apply"],ns:"own",effect:"allow",enabled:true},
+ {id:"p6",n:6,name:"Destructive ops need clearance",desc:"delete / exec / cordon / drain",agents:null,verbs:["delete","exec","cordon","drain"],effect:"hold",enabled:true},
+ {id:"p7",n:7,name:"Default — writes need clearance",desc:"anything not matched above goes to the queue",agents:null,verbs:null,effect:"hold",enabled:true,locked:true},
+];
+
+const TPLS=[
+ {id:"python-tools-v3",runtime:"python:3.12",iso:"gVisor",warm:3},
+ {id:"browser-use-v2",runtime:"chromium headless",iso:"gVisor",warm:2},
+ {id:"code-exec-v1",runtime:"node:22 + python",iso:"gVisor",warm:2},
+];
+let SANDBOXES=[
+ {id:"sb1",name:"chaos-probe-main",tpl:"python-tools-v3",state:"Running",cpu:34,mem:412,ttl:"2h 10m",agent:"chaos-probe"},
+ {id:"sb2",name:"claude-sre-tools",tpl:"code-exec-v1",state:"Running",cpu:12,mem:238,ttl:"55m",agent:"claude-sre"},
+ {id:"sb3",name:"cost-sim-batch",tpl:"python-tools-v3",state:"Idle",cpu:2,mem:96,ttl:"18m",agent:"cost-agent"},
+ {id:"sb4",name:"browser-checks",tpl:"browser-use-v2",state:"Scaled to zero",cpu:0,mem:0,ttl:"—",agent:"k8sgpt"},
+ {id:"sb5",name:"pr-4812-preview",tpl:"code-exec-v1",state:"Scaled to zero",cpu:0,mem:0,ttl:"—",agent:"deploy-bot"},
+];
+
+/* ---------- engine ---------- */
+let ACTIONS=[], seq=1;
+const state={route:"overview",q:"",expanded:new Set(),chartTable:false,modal:false,vfilter:"all",afilter:"all"};
+const agentById=id=>AGENTS.find(a=>a.id===id);
+
+function evaluate(a){
+  const ag=agentById(a.agentId), trace=[];
+  if(ag.trust==="read-only" && !READS.includes(a.verb))
+    return{effect:"deny",policy:"Trust level: read-only",trace:[`trust gate — ${ag.name} is read-only → DENY`]};
+  for(const p of POLICIES){
+    if(!p.enabled){trace.push(`${p.n} ${p.name} — disabled, skipped`);continue}
+    const hitA=!p.agents||p.agents.includes(a.agentId);
+    const hitV=!p.verbs||p.verbs.includes(a.verb);
+    const hitN=p.ns==="own"?a.ns===ag.ns:p.notNs?a.ns!==p.notNs:true;
+    if(hitA&&hitV&&hitN){
+      trace.push(`${p.n} ${p.name} — MATCH → ${p.effect.toUpperCase()}`);
+      let eff=p.effect;
+      if(eff==="hold" && ag.trust==="autonomous" && a.risk!=="high"){
+        eff="allow"; trace.push(`trust gate — ${ag.name} is autonomous, risk ${a.risk} → auto-clear`);
+      }
+      return{effect:eff,policy:p.name,policyId:p.id,trace};
+    }
+    trace.push(`${p.n} ${p.name} — no match`);
+  }
+  return{effect:"hold",policy:"Default",trace};
+}
+
+function makeAction(ts,agentId){
+  const pool=TEMPLATES.flatMap(t=>Array(t.w).fill(t));
+  const t=pick(pool), d=t.mk();
+  const a={id:"a"+(seq++),ts,agentId,verb:t.verb,risk:RISK(t.verb),cmd:d.cmd,res:d.res,ns:d.ns,reason:d.reason,verdict:null,actor:null,policy:null,trace:[],lat:ri(18,140),decided:null};
+  const v=evaluate(a);
+  a.policy=v.policy; a.policyId=v.policyId||null; a.trace=v.trace;
+  if(v.effect==="allow"){a.verdict="cleared";a.actor="policy";a.decided=ts+a.lat}
+  else if(v.effect==="deny"){a.verdict="denied";a.actor="policy";a.decided=ts+a.lat}
+  else{a.verdict="hold";a.actor=null}
+  return a;
+}
+function liveAgents(){return AGENTS.filter(a=>a.status!=="suspended")}
+
+function seed(){
+  const now=Date.now();
+  for(let i=0;i<170;i++){
+    const ts=now-Math.pow(Math.random(),1.45)*24*HR; // skew recent: traffic ramps up
+
+    const ag=pick(liveAgents());
+    const a=makeAction(ts,ag.id);
+    if(a.verdict==="hold" && now-ts>15*MIN){ // old holds got resolved
+      const r=Math.random();
+      if(r<.62){a.verdict="approved";a.actor="human"}
+      else if(r<.88){a.verdict="denied";a.actor="human"}
+      else{a.verdict="expired";a.actor="policy"}
+      a.decided=ts+ri(1,9)*MIN;
+    }
+    ACTIONS.push(a);
+  }
+  // guarantee a fresh, interesting clearance queue
+  const fresh=[
+    {ag:"claude-sre",tpl:"delete"},
+    {ag:"kubectl-ai",tpl:"exec"},
+    {ag:"claude-sre",tpl:"read-secret"},
+  ];
+  fresh.forEach((f,i)=>{
+    const t=TEMPLATES.find(x=>x.verb===f.tpl),d=t.mk();
+    const ts=now-(i+1)*2.4*MIN;
+    const a={id:"a"+(seq++),ts,agentId:f.ag,verb:t.verb,risk:RISK(t.verb),cmd:d.cmd,res:d.res,ns:d.ns,reason:d.reason,verdict:"hold",actor:null,policy:null,policyId:null,trace:[],lat:ri(18,90),decided:null};
+    const v=evaluate(a); a.policy=v.policy; a.policyId=v.policyId||null; a.trace=v.trace;
+    if(v.effect!=="hold"){a.verdict="hold"} // force queue for the demo
+    ACTIONS.push(a);
+  });
+  ACTIONS.sort((x,y)=>x.ts-y.ts);
+}
+
+const pending=()=>ACTIONS.filter(a=>a.verdict==="hold").sort((x,y)=>y.ts-x.ts);
+const last24=()=>{const c=Date.now()-24*HR;return ACTIONS.filter(a=>a.ts>=c)};
+const outcome=a=>a.verdict==="cleared"||a.verdict==="approved"?"cleared":a.verdict==="hold"?"hold":"denied";
+
+function decide(id,ok){
+  const a=ACTIONS.find(x=>x.id===id); if(!a||a.verdict!=="hold")return;
+  a.verdict=ok?"approved":"denied"; a.actor="human"; a.decided=Date.now();
+  toast(ok?"ok":"bad",ok?"Cleared — executing":"Denied",a.cmd);
+  renderAll();
+}
+function tick(){
+  const a=makeAction(Date.now(),pick(liveAgents()).id);
+  ACTIONS.push(a);
+  const p=pending();
+  if(p.length>7){const old=p[p.length-1];old.verdict="expired";old.actor="policy";old.decided=Date.now()}
+  if(a.verdict==="hold")toast("warn","Hold — clearance requested",`${agentById(a.agentId).name}: ${a.cmd}`);
+  if(!state.modal)renderAll(); else updateBell();
+  setTimeout(tick,ri(4500,8500));
+}
+
+/* ---------- ui helpers ---------- */
+function toast(kind,t,s){
+  const el=document.createElement("div");el.className="toast "+kind;
+  el.innerHTML=`<b>${esc(t)}</b><span class="mono">${esc(s)}</span>`;
+  $("#toasts").appendChild(el);setTimeout(()=>el.remove(),4600);
+}
+const VD={cleared:["clear","Cleared"],approved:["clear","Approved"],hold:["hold","Hold"],denied:["deny","Denied"],expired:["deny","Expired"]};
+const vpill=v=>`<span class="pill ${VD[v][0]}">${VD[v][1]}</span>`;
+const vdot=v=>({clear:"var(--ok)",hold:"var(--warn)",deny:"var(--bad)"})[VD[v][0]];
+const ago=ts=>{const d=Date.now()-ts;if(d<MIN)return"just now";if(d<HR)return Math.floor(d/MIN)+"m ago";return Math.floor(d/HR)+"h "+Math.floor(d%HR/MIN)+"m ago"};
+const hhmm=ts=>new Date(ts).toISOString().slice(11,16)+"Z";
+const CSS=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- charts ---------- */
+function bins24(){
+  const now=Date.now(),bins=[];
+  for(let i=23;i>=0;i--){
+    const from=now-(i+1)*HR,to=now-i*HR,b={t:to,cleared:0,hold:0,denied:0};
+    for(const a of ACTIONS)if(a.ts>=from&&a.ts<to)b[outcome(a)]++;
+    bins.push(b);
+  }
+  return bins;
+}
+function stackedSVG(host,bins){
+  const W=host.clientWidth||640,H=210,padL=30,padB=22,padT=8;
+  const max=Math.max(4,...bins.map(b=>b.cleared+b.hold+b.denied));
+  const iw=(W-padL-6)/bins.length,bw=Math.max(6,Math.min(18,iw-5));
+  const y=v=>padT+(H-padT-padB)*(1-v/max);
+  const cols={cleared:CSS("--c-clear"),hold:CSS("--c-hold"),denied:CSS("--c-deny")};
+  let s=`<svg width="${W}" height="${H}" role="img" aria-label="Actions in the last 24 hours by outcome">`;
+  const steps=[0,Math.round(max/2),max];
+  for(const g of steps){
+    s+=`<line x1="${padL}" y1="${y(g)}" x2="${W-4}" y2="${y(g)}" stroke="${CSS("--grid")}" stroke-width="1"/>`;
+    s+=`<text x="${padL-6}" y="${y(g)+3.5}" text-anchor="end" font-size="10" fill="${CSS("--ink3")}" font-family="var(--mono)">${g}</text>`;
+  }
+  bins.forEach((b,i)=>{
+    const x=padL+i*iw+(iw-bw)/2;
+    const order=["cleared","hold","denied"];
+    let acc=0;const total=b.cleared+b.hold+b.denied;
+    const tops=order.filter(k=>b[k]>0);
+    order.forEach(k=>{
+      if(!b[k])return;
+      const y1=y(acc+b[k]),y0=y(acc);
+      let h=y0-y1;let yy=y1;
+      const isTop=k===tops[tops.length-1];
+      if(!isTop&&h>3){h-=2}       /* 2px surface gap between stacked fills */
+      if(h<1)h=1;
+      if(isTop&&h>4){
+        const r=3;
+        s+=`<path d="M${x} ${yy+h}V${yy+r}Q${x} ${yy} ${x+r} ${yy}H${x+bw-r}Q${x+bw} ${yy} ${x+bw} ${yy+r}V${yy+h}Z" fill="${cols[k]}"/>`;
+      }else{
+        s+=`<rect x="${x}" y="${yy}" width="${bw}" height="${h}" fill="${cols[k]}"/>`;
+      }
+      acc+=b[k];
+    });
+    if(i%4===0)s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="${CSS("--ink3")}" font-family="var(--mono)">${hhmm(b.t).slice(0,5)}</text>`;
+    s+=`<rect data-i="${i}" x="${padL+i*iw}" y="${padT}" width="${iw}" height="${H-padT-padB}" fill="transparent" class="hz"/>`;
+    b._x=x;b._total=total;
+  });
+  s+=`<line x1="${padL}" y1="${y(0)}" x2="${W-4}" y2="${y(0)}" stroke="${CSS("--grid")}" stroke-width="1"/>`;
+  s+="</svg>";
+  host.innerHTML=s;
+  const tip=$("#tip");
+  host.querySelectorAll(".hz").forEach(r=>{
+    r.addEventListener("mousemove",e=>{
+      const b=bins[+r.dataset.i];
+      tip.style.display="block";
+      tip.innerHTML=`<div class="tt">${hhmm(b.t)} · ${b._total} action${b._total===1?"":"s"}</div>`+
+        [["Cleared","cleared","--c-clear"],["Held","hold","--c-hold"],["Denied","denied","--c-deny"]]
+        .map(([l,k,c])=>`<div class="tr"><span><span class="sw" style="background:var(${c})"></span>${l}</span><b class="num">${b[k]}</b></div>`).join("");
+      const tw=tip.offsetWidth;
+      tip.style.left=Math.min(window.innerWidth-tw-12,e.clientX+14)+"px";
+      tip.style.top=(e.clientY+14)+"px";
+    });
+    r.addEventListener("mouseleave",()=>tip.style.display="none");
+  });
+}
+function chartTableHTML(bins){
+  const rows=bins.filter(b=>b.cleared+b.hold+b.denied>0).map(b=>
+    `<tr><td class="mono num">${hhmm(b.t)}</td><td class="num">${b.cleared}</td><td class="num">${b.hold}</td><td class="num">${b.denied}</td><td class="num"><b>${b.cleared+b.hold+b.denied}</b></td></tr>`).join("");
+  return `<div class="tblwrap" style="max-height:210px;overflow-y:auto"><table><thead><tr><th>Hour</th><th>Cleared</th><th>Held</th><th>Denied</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function hbarsHTML(){
+  const cnt={};last24().forEach(a=>cnt[a.agentId]=(cnt[a.agentId]||0)+1);
+  const rows=AGENTS.map(a=>({a,c:cnt[a.id]||0})).sort((x,y)=>y.c-x.c);
+  const max=Math.max(1,...rows.map(r=>r.c));
+  return `<div class="hbars">`+rows.map(r=>
+    `<div class="hrow" title="${esc(r.a.name)} — ${r.c} actions in 24 h"><span class="hl">${esc(r.a.name)}</span><span class="ht"><span class="hb" style="width:${Math.round(r.c/max*100)}%"></span><span class="hv num">${r.c}</span></span></div>`).join("")+`</div>`;
+}
+
+/* ---------- shared fragments ---------- */
+function feedItem(a,expandable){
+  const ex=state.expanded.has(a.id);
+  return `<div class="fitem" ${expandable?`data-x="${a.id}" role="button" tabindex="0" aria-expanded="${ex}"`:""}>
+    <span class="fdot" style="background:${vdot(a.verdict)}"></span>
+    <div class="fbody">
+      <div class="fline">${vpill(a.verdict)}<span class="aname">${esc(agentById(a.agentId).name)}</span><span class="risk ${a.risk}">${a.risk}</span></div>
+      <div class="fcmd">${esc(a.cmd)}</div>
+      <div class="fmeta"><span>${ago(a.ts)}</span><span>${esc(a.res)}</span><span>${a.actor==="human"?"decided by human":a.policy?"policy: "+esc(a.policy):"awaiting clearance"}</span></div>
+      ${ex?`<div class="xdetail">
+        <div><span class="label">Agent reasoning</span><div style="margin-top:3px">${esc(a.reason)}</div></div>
+        <div><span class="label">Policy evaluation</span><div class="trace" style="margin-top:3px">${a.trace.map(t=>`<span class="${t.includes("MATCH")||t.includes("gate")?"hit":""}">${esc(t)}</span>`).join("")}</div></div>
+        <div class="fmeta"><span>proposed ${hhmm(a.ts)}</span>${a.decided?`<span>decided ${hhmm(a.decided)}</span>`:""}<span>gate latency ${a.lat} ms</span></div>
+      </div>`:""}
+    </div></div>`;
+}
+function approvalCard(a){
+  return `<div class="card acard"><div class="bd">
+    <div class="arow">
+      <span class="aname">${esc(agentById(a.agentId).name)}</span>
+      <span class="risk ${a.risk}">${a.risk} risk</span>
+      <span class="pill hold">Hold</span>
+      <span class="sp"></span><span style="font-size:12px;color:var(--ink3)">${ago(a.ts)} · via ${esc(agentById(a.agentId).conn)}</span>
+    </div>
+    <div class="cmd">${esc(a.cmd)}</div>
+    <div class="reason"><span class="label">Agent reasoning</span>${esc(a.reason)}</div>
+    <div class="arow">
+      <span style="font-size:12px;color:var(--ink3)">held by <b style="color:var(--ink2)">${esc(a.policy)}</b></span>
+      <span class="sp"></span>
+      <button class="btn bad sm" data-deny="${a.id}">Deny</button>
+      <button class="btn ok sm" data-appr="${a.id}">Approve &amp; execute</button>
+    </div></div></div>`;
+}
+
+/* ---------- pages ---------- */
+const PAGES={
+ overview:{t:"Overview",icon:"grid",render(el){
+  const day=last24(),p=pending();
+  const denied=day.filter(a=>outcome(a)==="denied").length;
+  const half=Date.now()-12*HR;
+  const h1=day.filter(a=>a.ts>=half).length,h0=day.length-h1;
+  const delta=h0?Math.round((h1-h0)/h0*100):0;
+  el.innerHTML=`
+  <div class="grid tiles">
+    <div class="card tile"><span class="label">Active agents</span><div class="v num">${liveAgents().filter(a=>a.status==="active").length}<span style="font-size:15px;color:var(--ink3)"> / ${AGENTS.length}</span></div><div class="d">1 suspended · 1 idle</div></div>
+    <div class="card tile"><span class="label">Actions · 24 h</span><div class="v num">${nf(day.length)}</div><div class="d"><span class="${delta>=0?"up":"dn"} num">${delta>=0?"↑":"↓"} ${Math.abs(delta)}%</span> vs previous 12 h</div></div>
+    <div class="card tile ${p.length?"hot":""}"><span class="label">Pending clearance</span><div class="v num">${p.length}</div><div class="d"><a href="#/approvals" style="color:var(--ink2)">open the queue →</a></div></div>
+    <div class="card tile"><span class="label">Denied · 24 h</span><div class="v num">${denied}</div><div class="d">policy + human denials</div></div>
+  </div>
+  <div class="grid cols2 mt">
+    <div class="card">
+      <div class="hd"><h3>Actions · last 24 h</h3><span class="sp"></span>
+        <div class="leg">
+          <span class="k"><span class="sw" style="background:var(--c-clear)"></span>Cleared</span>
+          <span class="k"><span class="sw" style="background:var(--c-hold)"></span>Held</span>
+          <span class="k"><span class="sw" style="background:var(--c-deny)"></span>Denied</span>
+        </div>
+        <button class="btn sm" id="tglchart">${state.chartTable?"Chart":"Table"}</button>
+      </div>
+      <div class="bd"><div class="charthost" id="chart1">${state.chartTable?chartTableHTML(bins24()):""}</div></div>
+    </div>
+    <div class="card">
+      <div class="hd"><h3>Actions by agent · 24 h</h3></div>
+      <div class="bd">${hbarsHTML()}</div>
+    </div>
+  </div>
+  <div class="grid cols2 mt">
+    <div class="card">
+      <div class="hd"><h3>Clearance queue</h3><span class="sp"></span><a class="btn sm" href="#/approvals">View all</a></div>
+      <div class="bd">${p.length?`<div class="appr">${p.slice(0,2).map(approvalCard).join("")}</div>`:`<div class="empty"><b>Queue clear</b>No agent actions are waiting on you.</div>`}</div>
+    </div>
+    <div class="card">
+      <div class="hd"><h3>Live feed</h3><span class="sp"></span><a class="btn sm" href="#/timeline">Timeline</a></div>
+      <div class="bd"><div class="feed">${[...ACTIONS].sort((x,y)=>y.ts-x.ts).slice(0,7).map(a=>feedItem(a,false)).join("")}</div></div>
+    </div>
+  </div>`;
+  if(!state.chartTable)stackedSVG($("#chart1"),bins24());
+  $("#tglchart").onclick=()=>{state.chartTable=!state.chartTable;renderAll()};
+ }},
+ approvals:{t:"Clearance queue",icon:"shield",render(el){
+  const p=pending();
+  el.innerHTML=`<h2 class="pgttl">Clearance queue</h2>
+  <p class="pgsub">Agent actions held by policy. Approving executes the action through the gate; denying returns a structured refusal the agent can reason about. Everything lands in the flight recorder either way.</p>
+  ${p.length?`<div class="appr">${p.map(approvalCard).join("")}</div>`:`<div class="card"><div class="empty"><b>Queue clear</b>Nothing is waiting on a human right now — new holds appear here in real time.</div></div>`}`;
+ }},
+ timeline:{t:"Timeline",icon:"list",render(el){
+  let rows=[...ACTIONS].sort((x,y)=>y.ts-x.ts);
+  if(state.vfilter!=="all")rows=rows.filter(a=>outcome(a)===state.vfilter);
+  if(state.afilter!=="all")rows=rows.filter(a=>a.agentId===state.afilter);
+  if(state.q){const q=state.q.toLowerCase();rows=rows.filter(a=>(a.cmd+a.res+agentById(a.agentId).name).toLowerCase().includes(q))}
+  el.innerHTML=`<h2 class="pgttl">Action timeline</h2>
+  <p class="pgsub">Every action proposed through the gate, newest first. Click a row for the agent's reasoning and the full policy trace.</p>
+  <div class="fhead">
+    <select class="sel" id="fagent">${["all",...AGENTS.map(a=>a.id)].map(id=>`<option value="${id}" ${state.afilter===id?"selected":""}>${id==="all"?"All agents":esc(agentById(id).name)}</option>`).join("")}</select>
+    <select class="sel" id="fverd">${[["all","All outcomes"],["cleared","Cleared"],["hold","Held"],["denied","Denied"]].map(([v,l])=>`<option value="${v}" ${state.vfilter===v?"selected":""}>${l}</option>`).join("")}</select>
+    <span class="sp"></span><span style="font-size:12px;color:var(--ink3)" class="num">${nf(rows.length)} actions</span>
+  </div>
+  <div class="card"><div class="bd"><div class="feed tl">${rows.slice(0,60).map(a=>feedItem(a,true)).join("")||`<div class="empty"><b>No matches</b>Try clearing a filter.</div>`}</div></div></div>`;
+  $("#fagent").onchange=e=>{state.afilter=e.target.value;renderAll()};
+  $("#fverd").onchange=e=>{state.vfilter=e.target.value;renderAll()};
+ }},
+ agents:{t:"Agents",icon:"bot",render(el){
+  const day=last24();
+  el.innerHTML=`<h2 class="pgttl">Agents</h2>
+  <p class="pgsub">Every AI agent with credentials in this cluster, and the trust level the gate enforces for each. Trust changes apply to the next proposed action.</p>
+  <div class="grid agrid">${AGENTS.map(a=>{
+    const acts=day.filter(x=>x.agentId===a.id);
+    const c={cleared:0,hold:0,denied:0};acts.forEach(x=>c[outcome(x)]++);
+    const tot=Math.max(1,acts.length);
+    return `<div class="card acardx"><div class="bd">
+      <div class="ahead"><span class="aav">${esc(a.name.slice(0,2).toUpperCase())}</span>
+        <div><div class="nm">${esc(a.name)}</div><div class="kd">${esc(a.kind)} · ${esc(a.detail)}</div></div>
+        <span class="sp"></span><span class="pill ${a.status==="active"?"clear":a.status==="idle"?"mut":"deny"}">${a.status}</span></div>
+      <div class="astats"><span><b class="num">${acts.length}</b> actions · 24 h</span><span>via ${esc(a.conn)}</span><span>ns <b>${esc(a.ns)}</b></span></div>
+      <div class="abar" title="cleared ${c.cleared} · held ${c.hold} · denied ${c.denied}">
+        <i style="width:${c.cleared/tot*100}%;background:var(--c-clear)"></i>
+        <i style="width:${c.hold/tot*100}%;background:var(--c-hold);margin-left:2px"></i>
+        <i style="width:${c.denied/tot*100}%;background:var(--c-deny);margin-left:2px"></i></div>
+      <div class="actl">
+        <span class="label">Trust</span>
+        <select class="sel" data-trust="${a.id}">
+          ${["read-only","guarded","autonomous"].map(t=>`<option ${a.trust===t?"selected":""}>${t}</option>`).join("")}
+        </select>
+        <span class="sp"></span>
+        <button class="btn sm" data-susp="${a.id}">${a.status==="suspended"?"Resume":"Suspend"}</button>
+      </div></div></div>`;}).join("")}</div>`;
+  el.querySelectorAll("[data-trust]").forEach(s=>s.onchange=e=>{
+    const a=agentById(s.dataset.trust);a.trust=e.target.value;
+    toast("ok","Trust updated",`${a.name} → ${a.trust}`);
+  });
+  el.querySelectorAll("[data-susp]").forEach(b=>b.onclick=()=>{
+    const a=agentById(b.dataset.susp);
+    a.status=a.status==="suspended"?"active":"suspended";
+    toast(a.status==="suspended"?"warn":"ok",a.status==="suspended"?"Agent suspended":"Agent resumed",`${a.name} — credentials ${a.status==="suspended"?"revoked at the gate":"restored"}`);
+    renderAll();
+  });
+ }},
+ sandboxes:{t:"Sandboxes",icon:"box",render(el){
+  const running=SANDBOXES.filter(s=>s.state==="Running").length;
+  const zero=SANDBOXES.filter(s=>s.state==="Scaled to zero").length;
+  el.innerHTML=`<h2 class="pgttl">Agent sandboxes</h2>
+  <p class="pgsub">Isolated runtimes for stateful agents, built on the Kubernetes <b>Agent Sandbox</b> API — gVisor isolation, warm pools against cold starts, scale-to-zero when idle.</p>
+  <div class="grid tiles">
+    <div class="card tile"><span class="label">Running</span><div class="v num">${running}</div><div class="d">of ${SANDBOXES.length} sandboxes</div></div>
+    <div class="card tile"><span class="label">Warm pool ready</span><div class="v num">${TPLS.reduce((s,t)=>s+t.warm,0)}</div><div class="d">across ${TPLS.length} templates · ~1.2 s starts</div></div>
+    <div class="card tile"><span class="label">Scaled to zero</span><div class="v num">${zero}</div><div class="d">wake on first action</div></div>
+    <div class="card tile"><span class="label">Idle compute avoided</span><div class="v num">68%</div><div class="d">vs always-on pods · 30 d</div></div>
+  </div>
+  <div class="card mt">
+    <div class="hd"><h3>Sandboxes</h3><span class="sp"></span><button class="btn pri sm" id="newsb">New sandbox</button></div>
+    <div class="bd tblwrap"><table>
+      <thead><tr><th>Name</th><th>Template</th><th>Isolation</th><th>State</th><th>CPU</th><th>Memory</th><th>TTL</th><th>Bound agent</th><th></th></tr></thead>
+      <tbody>${SANDBOXES.map(s=>`<tr>
+        <td class="mono" style="font-size:12px">${esc(s.name)}</td>
+        <td class="mono" style="font-size:12px;color:var(--ink2)">${esc(s.tpl)}</td>
+        <td><span class="pill info">gVisor</span></td>
+        <td><span class="state"><span class="dot" style="background:${s.state==="Running"?"var(--ok)":s.state==="Provisioning"?"var(--info)":s.state==="Idle"?"var(--warn)":"var(--ink3)"}"></span>${s.state}</span></td>
+        <td><span class="meter" title="${s.cpu}% CPU"><i style="width:${s.cpu}%"></i></span></td>
+        <td class="num" style="color:var(--ink2)">${s.mem?s.mem+" Mi":"—"}</td>
+        <td class="num" style="color:var(--ink2)">${s.ttl}</td>
+        <td class="mono" style="font-size:12px;color:var(--info)">${esc(s.agent||"—")}</td>
+        <td><button class="btn sm" data-sb="${s.id}">${s.state==="Scaled to zero"?"Wake":"Suspend"}</button></td>
+      </tr>`).join("")}</tbody></table></div>
+  </div>
+  <div class="card mt">
+    <div class="hd"><h3>Templates</h3></div>
+    <div class="bd tblwrap"><table>
+      <thead><tr><th>Template</th><th>Runtime</th><th>Isolation</th><th>Warm pool</th></tr></thead>
+      <tbody>${TPLS.map(t=>`<tr><td class="mono" style="font-size:12px">${esc(t.id)}</td><td style="color:var(--ink2)">${esc(t.runtime)}</td><td><span class="pill info">${t.iso}</span></td><td class="num">${t.warm} ready</td></tr>`).join("")}</tbody></table></div>
+  </div>`;
+  el.querySelectorAll("[data-sb]").forEach(b=>b.onclick=()=>{
+    const s=SANDBOXES.find(x=>x.id===b.dataset.sb);
+    if(s.state==="Scaled to zero"){s.state="Running";s.cpu=ri(8,30);s.mem=ri(120,420);s.ttl="59m";toast("ok","Sandbox awake",`${s.name} resumed from warm pool in 1.2 s`)}
+    else{s.state="Scaled to zero";s.cpu=0;s.mem=0;s.ttl="—";toast("warn","Sandbox suspended",`${s.name} checkpointed and scaled to zero`)}
+    renderAll();
+  });
+  $("#newsb").onclick=()=>openSandboxModal();
+ }},
+ policies:{t:"Policies",icon:"sliders",render(el){
+  const day=last24();
+  const hits=p=>day.filter(a=>a.policyId===p.id).length;
+  el.innerHTML=`<h2 class="pgttl">Policies</h2>
+  <p class="pgsub">Evaluated top-down; the first match decides. Allow executes immediately, hold parks the action in the clearance queue, deny refuses it outright. Toggles apply to the next proposed action.</p>
+  <div class="card"><div class="bd tblwrap"><table>
+    <thead><tr><th>#</th><th>Policy</th><th>Match</th><th>Effect</th><th>Hits · 24 h</th><th>On</th></tr></thead>
+    <tbody>${POLICIES.map(p=>`<tr class="prow" style="${p.enabled?"":"opacity:.5"}">
+      <td class="num">${p.n}</td>
+      <td><b style="font-size:13px">${esc(p.name)}</b><div style="font-size:12px;color:var(--ink3)">${esc(p.desc)}</div></td>
+      <td class="pmatch">${p.agents?esc(p.agents.join(", ")):"any agent"} · ${p.verbs?esc(p.verbs.join(" ")):"any verb"}${p.ns==="own"?" · own ns":p.notNs?` · outside ${esc(p.notNs)}`:""}</td>
+      <td><span class="pill ${p.effect==="allow"?"clear":p.effect==="hold"?"hold":"deny"}">${p.effect}</span></td>
+      <td class="num">${hits(p)}</td>
+      <td>${p.locked?`<span style="font-size:11px;color:var(--ink3)">always on</span>`:`<button class="tgl ${p.enabled?"on":""}" data-pol="${p.id}" role="switch" aria-checked="${p.enabled}" aria-label="Toggle ${esc(p.name)}"><i></i></button>`}</td>
+    </tr>`).join("")}</tbody></table></div></div>
+  <div class="mt"><button class="btn pri" id="newpol">New policy</button></div>`;
+  el.querySelectorAll("[data-pol]").forEach(b=>b.onclick=()=>{
+    const p=POLICIES.find(x=>x.id===b.dataset.pol);p.enabled=!p.enabled;
+    toast(p.enabled?"ok":"warn",`Policy ${p.enabled?"enabled":"disabled"}`,p.name);renderAll();
+  });
+  $("#newpol").onclick=()=>openPolicyModal();
+ }},
+ audit:{t:"Flight recorder",icon:"doc",render(el){
+  let rows=[...ACTIONS].filter(a=>a.verdict!=="hold").sort((x,y)=>y.ts-x.ts);
+  if(state.q){const q=state.q.toLowerCase();rows=rows.filter(a=>(a.cmd+a.res+agentById(a.agentId).name).toLowerCase().includes(q))}
+  el.innerHTML=`<h2 class="pgttl">Flight recorder</h2>
+  <p class="pgsub">The immutable record: every decided action with who (or what) decided it and how long the gate added. Exports as CSV for compliance reviews.</p>
+  <div class="fhead"><span style="font-size:12px;color:var(--ink3)" class="num">${nf(rows.length)} decided actions · 24 h retention in demo</span><span class="sp"></span><button class="btn sm" id="csv">Export CSV</button></div>
+  <div class="card"><div class="bd tblwrap"><table>
+    <thead><tr><th>Time</th><th>Agent</th><th>Action</th><th>Outcome</th><th>Decided by</th><th>Latency</th></tr></thead>
+    <tbody>${rows.slice(0,80).map(a=>`<tr>
+      <td class="mono num" style="font-size:12px;color:var(--ink2)">${hhmm(a.ts)}</td>
+      <td class="mono" style="font-size:12px;color:var(--info)">${esc(agentById(a.agentId).name)}</td>
+      <td class="mono" style="font-size:12px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.cmd)}</td>
+      <td>${vpill(a.verdict)}</td>
+      <td style="font-size:12.5px;color:var(--ink2)">${a.actor==="human"?"human operator":esc(a.policy||"policy")}</td>
+      <td class="num" style="color:var(--ink2)">${a.lat} ms</td>
+    </tr>`).join("")}</tbody></table></div></div>`;
+  $("#csv").onclick=()=>{
+    const head="ts,agent,verb,command,namespace,risk,outcome,decided_by,policy,latency_ms";
+    const csv=[head,...rows.map(a=>[new Date(a.ts).toISOString(),agentById(a.agentId).name,a.verb,'"'+a.cmd.replace(/"/g,'""')+'"',a.ns,a.risk,a.verdict,a.actor,'"'+(a.policy||"")+'"',a.lat].join(","))].join("\n");
+    const b=new Blob([csv],{type:"text/csv"}),u=URL.createObjectURL(b),l=document.createElement("a");
+    l.href=u;l.download="groundcontrol-audit.csv";l.click();URL.revokeObjectURL(u);
+    toast("ok","Export ready","groundcontrol-audit.csv");
+  };
+ }},
+};
+
+/* ---------- modals ---------- */
+function openModal(html,wire){
+  state.modal=true;
+  const r=$("#modalroot");
+  r.innerHTML=`<div class="ovl" id="ovl"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  const close=()=>{state.modal=false;r.innerHTML="";renderAll()};
+  $("#ovl").addEventListener("click",e=>{if(e.target.id==="ovl")close()});
+  document.addEventListener("keydown",function esck(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esck)}});
+  wire(close);
+}
+function openSandboxModal(){
+  openModal(`<h3>New sandbox</h3>
+    <div class="fld"><label for="sbn">Name</label><input type="text" id="sbn" value="agent-run-${ri(100,999)}"></div>
+    <div class="fld"><label for="sbt">Template</label><select id="sbt">${TPLS.map(t=>`<option>${t.id}</option>`).join("")}</select></div>
+    <div class="fld"><label for="sba">Bind to agent</label><select id="sba"><option value="">— none —</option>${AGENTS.map(a=>`<option>${a.name}</option>`).join("")}</select></div>
+    <div class="mact"><button class="btn" id="mcxl">Cancel</button><button class="btn pri" id="mok">Create sandbox</button></div>`,
+  close=>{
+    $("#mcxl").onclick=close;
+    $("#mok").onclick=()=>{
+      const s={id:"sb"+Date.now(),name:$("#sbn").value.trim()||"agent-run",tpl:$("#sbt").value,state:"Provisioning",cpu:0,mem:0,ttl:"60m",agent:$("#sba").value||null};
+      SANDBOXES.unshift(s);close();
+      toast("ok","Provisioning sandbox",`${s.name} · ${s.tpl} · warm pool hit`);
+      setTimeout(()=>{s.state="Running";s.cpu=ri(6,25);s.mem=ri(90,300);if(!state.modal)renderAll();toast("ok","Sandbox running",`${s.name} ready in 1.3 s`)},2600);
+    };
+  });
+}
+function openPolicyModal(){
+  const verbs=["get","list","logs","scale","patch","rollout-restart","apply","delete","exec","cordon","read-secret"];
+  openModal(`<h3>New policy</h3>
+    <div class="fld"><label for="pn">Name</label><input type="text" id="pn" placeholder="e.g. Freeze prod deletes"></div>
+    <div class="fld"><label for="pa">Applies to</label><select id="pa"><option value="">Any agent</option>${AGENTS.map(a=>`<option value="${a.id}">${a.name}</option>`).join("")}</select></div>
+    <div class="fld"><label>Verbs</label><div class="vb" id="pv">${verbs.map(v=>`<span class="vchk" data-v="${v}" role="checkbox" aria-checked="false" tabindex="0">${v}</span>`).join("")}</div></div>
+    <div class="fld"><label for="pe">Effect</label><select id="pe"><option value="allow">allow — execute immediately</option><option value="hold" selected>hold — queue for approval</option><option value="deny">deny — refuse</option></select></div>
+    <div class="mact"><button class="btn" id="mcxl">Cancel</button><button class="btn pri" id="mok">Add policy</button></div>`,
+  close=>{
+    $("#pv").querySelectorAll(".vchk").forEach(c=>{
+      const t=()=>{c.classList.toggle("on");c.setAttribute("aria-checked",c.classList.contains("on"))};
+      c.onclick=t;c.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();t()}};
+    });
+    $("#mcxl").onclick=close;
+    $("#mok").onclick=()=>{
+      const vs=[...$("#pv").querySelectorAll(".on")].map(c=>c.dataset.v);
+      const name=$("#pn").value.trim();
+      if(!name){toast("bad","Name required","Give the policy a name so the audit log stays readable.");return}
+      const p={id:"p"+Date.now(),n:POLICIES.length,name,desc:"custom rule",agents:$("#pa").value?[$("#pa").value]:null,verbs:vs.length?vs:null,effect:$("#pe").value,enabled:true};
+      POLICIES.splice(POLICIES.length-1,0,p);
+      POLICIES.forEach((x,i)=>x.n=i+1);
+      close();toast("ok","Policy added",`${name} → ${p.effect}`);
+    };
+  });
+}
+
+/* ---------- router / chrome ---------- */
+const ICONS={
+ grid:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="1.5" width="5.4" height="5.4" rx="1.2"/><rect x="9.1" y="1.5" width="5.4" height="5.4" rx="1.2"/><rect x="1.5" y="9.1" width="5.4" height="5.4" rx="1.2"/><rect x="9.1" y="9.1" width="5.4" height="5.4" rx="1.2"/></svg>',
+ shield:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5 13.5 3.5v4c0 3.4-2.3 5.9-5.5 7-3.2-1.1-5.5-3.6-5.5-7v-4Z"/><path d="m5.6 7.8 1.7 1.7 3.1-3.4"/></svg>',
+ list:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="3" cy="3.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="3" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="3" cy="12.5" r="1.1" fill="currentColor" stroke="none"/><path d="M6.5 3.5h7M6.5 8h7M6.5 12.5h7"/></svg>',
+ bot:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="5" width="11" height="8" rx="2"/><path d="M8 5V2.5M5.5 2.5h5"/><circle cx="5.8" cy="8.7" r=".9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="8.7" r=".9" fill="currentColor" stroke="none"/></svg>',
+ box:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.8 14 5v6L8 14.2 2 11V5Z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>',
+ sliders:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5h8M13 4.5h1M2 11.5h3M8 11.5h6"/><circle cx="11" cy="4.5" r="1.7"/><circle cx="6" cy="11.5" r="1.7"/></svg>',
+ doc:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1.5h5.5L13 5v9.5H4Z"/><path d="M9.5 1.5V5H13M6 8h4.5M6 10.5h4.5"/></svg>',
+};
+function nav(){
+  const p=pending().length;
+  $("#nav").innerHTML=Object.entries(PAGES).map(([k,v])=>
+    `<a href="#/${k}" class="${state.route===k?"on":""}">${ICONS[v.icon]}<span class="t">${v.t}</span>${k==="approvals"&&p?`<span class="cnt num">${p}</span>`:""}</a>`).join("");
+}
+function updateBell(){
+  const p=pending().length,b=$("#bellcnt");
+  b.hidden=!p;b.textContent=p;
+  nav();
+}
+function renderAll(){
+  const pg=PAGES[state.route]||PAGES.overview;
+  $("#pgname").textContent=pg.t;
+  document.title=`GroundControl · ${pg.t}`;
+  pg.render($("#view"));
+  updateBell();
+  wireView();
+}
+function wireView(){
+  const v=$("#view");
+  v.querySelectorAll("[data-appr]").forEach(b=>b.onclick=e=>{e.stopPropagation();decide(b.dataset.appr,true)});
+  v.querySelectorAll("[data-deny]").forEach(b=>b.onclick=e=>{e.stopPropagation();decide(b.dataset.deny,false)});
+  v.querySelectorAll("[data-x]").forEach(r=>{
+    const t=()=>{const id=r.dataset.x;state.expanded.has(id)?state.expanded.delete(id):state.expanded.add(id);renderAll()};
+    r.addEventListener("click",e=>{if(!e.target.closest("button"))t()});
+    r.addEventListener("keydown",e=>{if(e.key==="Enter"){t()}});
+  });
+}
+function route(){
+  const h=(location.hash||"#/overview").replace("#/","");
+  state.route=PAGES[h]?h:"overview";
+  state.expanded.clear();
+  renderAll();
+  $("#view").scrollTop=0;
+}
+window.addEventListener("hashchange",route);
+window.addEventListener("resize",()=>{if(state.route==="overview"&&!state.chartTable&&!state.modal)renderAll()});
+$("#bell").onclick=()=>location.hash="#/approvals";
+$("#q").addEventListener("input",e=>{
+  state.q=e.target.value;
+  if(!["timeline","audit"].includes(state.route))location.hash="#/timeline";
+  else renderAll();
+});
+/* theme: auto → light → dark */
+const THEMES=["auto","light","dark"];
+let themeIx=Math.max(0,THEMES.indexOf(localStorage.getItem("gc-theme")||"auto"));
+let gcOwnsTheme=false;
+function applyTheme(){
+  const t=THEMES[themeIx];
+  if(t==="auto"){
+    // only clear a stamp we set ourselves — the host page may manage data-theme too
+    if(gcOwnsTheme){document.documentElement.removeAttribute("data-theme");gcOwnsTheme=false}
+  }else{
+    document.documentElement.setAttribute("data-theme",t);gcOwnsTheme=true;
+  }
+  localStorage.setItem("gc-theme",t);
+}
+$("#themebtn").onclick=()=>{themeIx=(themeIx+1)%3;applyTheme();toast("ok","Theme","Now: "+THEMES[themeIx]);if(state.route==="overview"&&!state.chartTable)renderAll()};
+applyTheme();
+/* clock */
+setInterval(()=>{$("#clock").textContent=new Date().toISOString().slice(11,19)+"Z"},1000);
+/* sandbox metric jitter */
+setInterval(()=>{SANDBOXES.forEach(s=>{if(s.state==="Running")s.cpu=Math.max(2,Math.min(96,s.cpu+ri(-6,6)))});if(state.route==="sandboxes"&&!state.modal)renderAll()},5000);
+
+seed();
+route();
+setTimeout(tick,3800);
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "agent": { "id": "claude-code", "ns": "default" },
+  "builtin": { "kubectl": { "enabled": true, "dryRun": true } },
+  "upstreams": [
+    {
+      "name": "demo",
+      "enabled": true,
+      "command": "node",
+      "args": ["test-upstream.js"],
+      "env": {}
+    },
+    {
+      "name": "filesystem",
+      "enabled": false,
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:\\Users\\amerr\\some-safe-folder"],
+      "env": {}
+    },
+    {
+      "name": "github",
+      "enabled": false,
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_..." }
+    }
+  ],
+  "riskOverrides": {
+    "github__merge_pull_request": "high",
+    "filesystem__write_file": "medium"
+  }
+}
