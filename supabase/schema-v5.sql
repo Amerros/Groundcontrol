@@ -14,3 +14,11 @@ alter table orgs add column if not exists slack_channel text;
 -- plan/stripe columns are written only by the service_role (Stripe webhook).
 revoke update on table orgs from authenticated, anon;
 grant update (name, slack_webhook_url, slack_channel) on table orgs to authenticated;
+
+-- Function lockdown. Supabase's default privileges grant EXECUTE on every new
+-- function to anon/authenticated/service_role — so v4's "revoke from public"
+-- on purge_expired_actions didn't actually stop anon-key callers from invoking
+-- it over PostgREST RPC. Revoke the explicit grants; only the gateway/cron
+-- (service_role) may purge, and only create_org may seed policies.
+revoke execute on function purge_expired_actions() from anon, authenticated;
+revoke execute on function seed_default_policies(uuid) from anon, authenticated;

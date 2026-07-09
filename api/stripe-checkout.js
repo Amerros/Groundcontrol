@@ -20,13 +20,17 @@ export function OPTIONS() { return new Response(null, { status: 204, headers: CO
 
 export async function POST(request) {
   const PRICES = {
-    starter: process.env.STRIPE_PRICE_STARTER,
-    team: process.env.STRIPE_PRICE_TEAM,
-    business: process.env.STRIPE_PRICE_BUSINESS,
+    starter: (process.env.STRIPE_PRICE_STARTER ?? "").trim(),
+    team: (process.env.STRIPE_PRICE_TEAM ?? "").trim(),
+    business: (process.env.STRIPE_PRICE_BUSINESS ?? "").trim(),
   };
   const { plan } = await request.json().catch(() => ({}));
-  if (!PRICES[plan]) return json({ error: "unknown plan" }, 400);
-  if (!process.env.STRIPE_SECRET_KEY || !PRICES[plan].startsWith("price_")) return json({ error: "billing not configured (set STRIPE_* env vars)" }, 500);
+  if (!(plan in PRICES)) return json({ error: `unknown plan "${plan}"` }, 400);
+  // Say exactly what's missing — "billing broken" with no reason costs a debugging session.
+  const envName = "STRIPE_PRICE_" + plan.toUpperCase();
+  if (!process.env.STRIPE_SECRET_KEY) return json({ error: "STRIPE_SECRET_KEY is not set on the deployment (add it in Vercel, then REDEPLOY — env vars only apply to new deployments)" }, 500);
+  if (!PRICES[plan]) return json({ error: `${envName} is not set on the deployment (create the product in Stripe, copy its price id, add the env var in Vercel, then redeploy)` }, 500);
+  if (!PRICES[plan].startsWith("price_")) return json({ error: `${envName} is "${PRICES[plan].slice(0, 14)}…" — that's not a Stripe price id. Use the id starting with "price_" from the product's pricing section (not the product id or a payment link)` }, 500);
 
   // Who is asking? Verify the Supabase user JWT, then resolve their org.
   const jwt = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
