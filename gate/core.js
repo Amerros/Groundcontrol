@@ -13,12 +13,20 @@ import { READS, classify as classifyKubectl, evaluateV2 } from "./policy.js";
 import { scoreTool, scoreKubectl, maintenanceWindowFactor } from "./classify.js";
 import { GENESIS, eventHash } from "./chain.js";
 import { overridesFor } from "./catalog.js";
+import { createNotifier } from "./notify.js";
+
+// Plans that include Slack/Teams approval notifications (Team and up; trials get everything).
+const NOTIFY_PLANS = new Set(["trial", "team", "business", "enterprise"]);
 
 const reply = (text, isError = false) => ({ content: [{ type: "text", text }], isError });
 const tokenize = (cmd) => { const out = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m; while ((m = re.exec(cmd))) out.push(m[1] ?? m[2] ?? m[3]); return out; };
 const FORBIDDEN = ["--kubeconfig", "--token", "--server", "--as", "--as-group"];
 
 export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
+  const notifier = createNotifier({
+    slackUrl: process.env.SLACK_WEBHOOK_URL, teamsUrl: process.env.TEAMS_WEBHOOK_URL,
+    consoleUrl: process.env.GC_CONSOLE_URL, log,
+  });
   const upstreams = new Map();   // name → Client
   const toolIndex = new Map();   // exposedName → { server, tool, description, inputSchema }
   // Risk intelligence: catalog defaults for configured systems, overridden by explicit cfg.riskOverrides.
@@ -30,11 +38,12 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
   async function loadShared(orgId) {
     const hit = sharedCache.get(orgId);
     if (hit && Date.now() - hit.at < 3000) return hit;
-    const [p, c] = await Promise.all([
+    const [p, c, o] = await Promise.all([
       db.from("policies").select("*").eq("org_id", orgId),
       db.from("controls").select("*").eq("org_id", orgId).maybeSingle(),
+      db.from("orgs").select("plan, plan_status").eq("id", orgId).maybeSingle(),
     ]);
-    const entry = { at: Date.now(), policies: (!p.error && p.data) || [], controls: (!c.error && c.data) || { frozen: false } };
+    const entry = { at: Date.now(), policies: (!p.error && p.data) || [], controls: (!c.error && c.data) || { frozen: false }, org: (!o.error && o.data) || { plan: "trial" } };
     sharedCache.set(orgId, entry);
     return entry;
   }
@@ -129,7 +138,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     if (!agent || !agent.org_id) {
       return reply(`GroundControl DENIED: agent "${identity.agentId}" is not provisioned. Create it in the GroundControl console (it must belong to a company/org) before connecting.`, true);
     }
-    const { policies, controls } = await loadShared(agent.org_id);
+    const { policies, controls, org } = await loadShared(agent.org_id);
 
     if (agent.token && agent.token !== identity.presentedToken) {
       await chainAppend(agent.org_id, "denied", null, { agent: agent.id, reason: "identity token mismatch" });
@@ -170,7 +179,11 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     let verdict = row.verdict;
     if (effect === "hold") {
       log(`holding ${id} — waiting up to ${holdTimeoutMs / 1000}s for a human…`);
+      const notif = { id, agent: agent.id, server: meta.server, cmd: meta.cmd, risk: meta.risk, score: meta.score, factors: meta.factors, reason: args?.reason, policy: v.policyName };
+      const notify = notifier.enabled && NOTIFY_PLANS.has(org.plan ?? "trial");
+      if (notify) notifier.notifyHold(notif);
       verdict = await waitForDecision(id);
+      if (notify) notifier.notifyDecision(notif, verdict, verdict === "expired" ? "timeout" : "human operator");
       await chainAppend(agent.org_id, "decided", id, { verdict, by: verdict === "expired" ? "timeout" : "human" });
       if (verdict === "denied") return reply(`GroundControl: a human operator DENIED this action. The decision is recorded. Do not retry; explain your goal to the operator instead.`, true);
       if (verdict === "expired") return reply(`GroundControl: clearance window expired (auto-deny). The action was NOT executed.`, true);

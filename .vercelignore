@@ -1,0 +1,6 @@
+# the gateway is a long-lived process (MCP sessions, approval waits) — it does
+# not run on Vercel; deploy it separately (Fly/Railway/VPS)
+gate/node_modules
+gate/.env
+docs
+demo/record.mjs

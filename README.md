@@ -31,9 +31,28 @@ GroundControl is a real multi-tenant SaaS: each **company (org)** is isolated by
 - **Gateway** uses the service_role key (trusted infra) — bypasses RLS but stamps the correct `org_id`, taken from the agent, on every write. The audit chain is **per-org**.
 - Agents must be **provisioned to an org** (created in the console) before they can act — an unprovisioned agent is refused, fail-closed.
 
+## Slack / Teams approvals (v0.5)
+
+When the gate holds an action, approvers get pinged where they live:
+
+- **Slack** — set `SLACK_WEBHOOK_URL` in `gate/.env` (Slack app → Incoming Webhooks). The message carries the command, risk score + factors, the agent's reasoning, and **Approve / Deny buttons**. Point the Slack app's *Interactivity Request URL* at `https://<your-vercel-app>/api/slack` (signed-request verification via `SLACK_SIGNING_SECRET` on Vercel) and the buttons decide the action for real — the waiting gate unblocks within ~2 s and the decision lands in the audit chain, same as a console click.
+- **Teams** — set `TEAMS_WEBHOOK_URL` (channel → Workflows → *"Post to a channel when a webhook request is received"*). Approvers get an Adaptive Card with the details and a deep link into the clearance queue.
+
+Notifications are a **Team-plan feature** (trials included) — the gate checks the org's plan before sending. `GC_CONSOLE_URL` controls the links.
+
+## Billing & plan enforcement (v0.5)
+
+Run `supabase/schema-v4.sql`. The pricing page's numbers are enforced **in the database**, so the console and the gateway hit the same wall: agent counts per plan (trial 10 · starter 3 · team 10 · business unlimited) via a before-insert trigger, and per-plan action retention (30d / 90d / 1yr) purged daily by `/api/purge` (Vercel cron) or pg_cron. The audit chain is never pruned — it's the compliance artifact. Upgrades: the console's **Plan** card opens Stripe Checkout (`/api/stripe-checkout`); the Stripe webhook (`/api/stripe-webhook`) syncs `orgs.plan`. Cancelling downgrades to trial limits; nothing is deleted.
+
+## Deploy (Vercel)
+
+The static site (landing, demo, Tower console) plus the `api/` serverless endpoints (Slack interactivity, Stripe checkout + webhook, retention cron) deploy to Vercel as-is — import the GitHub repo, no build step. Before deploying, bake your Supabase URL + anon key into `tower-live.html` (the `BAKED` constant at the top of its script) so visitors skip the config screen. **The gateway itself does not run on Vercel** — it's a long-lived process (MCP sessions, approval waits); run `gate/` on a VPS/Fly/Railway or locally next to the agent.
+
+Vercel env vars: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_BUSINESS`, `SLACK_SIGNING_SECRET`, `CRON_SECRET`.
+
 ## Setup
 
-1. Supabase project → SQL Editor → run `supabase/schema.sql`, then `supabase/schema-v2.sql`, then `supabase/schema-v3.sql` (tenancy + auth + RLS).
+1. Supabase project → SQL Editor → run `supabase/schema.sql`, then `supabase/schema-v2.sql`, then `supabase/schema-v3.sql` (tenancy + auth + RLS), then `supabase/schema-v4.sql` (billing + plan enforcement).
 2. **Auth → Providers → Email:** turn **off** "Confirm email" for instant signup (or configure SMTP). Otherwise new signups must confirm by email first.
 3. `cd gate && cp .env.example .env` → fill in `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_ANON_KEY`. `npm install`.
 4. Open the console: `python -m http.server 8788` in the repo root → http://localhost:8788/tower-live.html → enter project URL + anon key, then **create your company** (signup). Click **+ Connect agent** and follow the wizard. Each agent is stamped with your org.

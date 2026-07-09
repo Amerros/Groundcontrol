@@ -281,13 +281,13 @@ footer .sp{flex:1}
       </div>
     </div>
     <div class="layer">
-      <span class="tag">LAYER 02 — RUN</span>
+      <span class="tag">LAYER 02 — RUN <span style="background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;font-size:9.5px">ON THE ROADMAP</span></span>
       <h3>The Agent Sandbox fleet manager</h3>
-      <p>Built on the new Kubernetes <b>Agent Sandbox</b> API from SIG Apps: a declarative runtime for stateful agents, managed like any other workload.</p>
+      <p><b>Coming soon — we're building this with our design partners.</b> On the new Kubernetes <b>Agent Sandbox</b> API from SIG Apps: a declarative runtime for stateful agents, managed like any other workload.</p>
       <ul>
         <li>gVisor-isolated sandboxes from templates — Python tools, browser use, code execution.</li>
-        <li>Warm pools kill cold starts (~1.2 s wake); scale-to-zero kills the idle bill.</li>
-        <li>Sandboxed agents inherit gate policies automatically — run and govern are the same object model.</li>
+        <li>Warm pools to kill cold starts; scale-to-zero to kill the idle bill.</li>
+        <li>Sandboxed agents will inherit gate policies automatically — run and govern, one object model.</li>
       </ul>
       <div class="mock" aria-hidden="true">
         <div class="mrow"><span class="st" style="background:var(--ok)"></span>claude-sre-tools · code-exec-v1 · gVisor<span class="e" style="color:var(--ok)">RUNNING</span></div>
@@ -344,7 +344,7 @@ DROP customer record cus_4813
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5 13.5 3.5v4c0 3.4-2.3 5.9-5.5 7-3.2-1.1-5.5-3.6-5.5-7v-4Z"/></svg>Per-agent trust levels</h4><p>Read-only, guarded, or autonomous — enforced at the gate, changed in one click, applied to the very next action.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1.5h5.5L13 5v9.5H4Z"/><path d="M6 8h4.5M6 10.5h4.5"/></svg>Reasoning in the record</h4><p>The flight recorder stores <em>why</em> the agent wanted the action, not just the kubectl line — the trace auditors actually ask for.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5h8M13 4.5h1M2 11.5h3M8 11.5h6"/><circle cx="11" cy="4.5" r="1.7"/><circle cx="6" cy="11.5" r="1.7"/></svg>Policy as code</h4><p>Rules are CRDs — versioned, reviewed, GitOps-friendly. The console is a viewer, not the source of truth.</p></div>
-    <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.8 14 5v6L8 14.2 2 11V5Z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>gVisor sandboxes</h4><p>Agents that execute code do it inside Agent Sandbox with kernel-level isolation — a compromised agent hits a wall, not your nodes.</p></div>
+    <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.8 14 5v6L8 14.2 2 11V5Z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>gVisor sandboxes <small style="font-size:10px;color:var(--accent);letter-spacing:.08em">ROADMAP</small></h4><p>Coming soon: agents that execute code will do it inside Agent Sandbox with kernel-level isolation — a compromised agent hits a wall, not your nodes.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 8a6.5 6.5 0 1 1 2 4.7"/><path d="M8 4.5V8l2.5 1.5"/></svg>Explainable risk scoring</h4><p>Every action gets a 0–100 score with named factors — "destructive operation +50, production namespace +15" — that executives and auditors read at a glance.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="12" height="8" rx="1.5"/><path d="M5.5 13.5h5M8 10.5v3"/></svg>Any agent, any system</h4><p>The MCP gateway sits in front of whatever your agents touch — Kubernetes, GitHub, databases, Slack, internal APIs. One rulebook, one audit trail, everywhere.</p></div>
   </div>
@@ -359,10 +359,10 @@ DROP customer record cus_4813
   <div class="plans">
     <div class="plan"><span class="nm">Starter</span><div class="pr">$199<small>/mo</small></div><div class="for">First agents, small teams</div>
       <ul><li>MCP gateway + policy engine</li><li>Approval queue &amp; live console</li><li>3 agents · 30-day audit retention</li><li>Email support</li></ul>
-      <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20pilot">Start free pilot</a></div>
+      <a class="btn" href="tower-live.html">Start free pilot</a></div>
     <div class="plan"><span class="nm">Team</span><div class="pr">$499<small>/mo</small></div><div class="for">Teams shipping agents to staging</div>
       <ul><li>Hosted control plane</li><li>Slack / Teams approvals</li><li>10 agents · 90-day retention</li><li>Email support</li></ul>
-      <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20Team%20plan">Talk to us</a></div>
+      <a class="btn" href="tower-live.html">Start free pilot</a></div>
     <div class="plan hot"><span class="nm">Business</span><div class="pr">$1,499<small>/mo</small></div><div class="for">Agents in production</div>
       <ul><li>Everything in Team</li><li>Unlimited agents &amp; policies</li><li>Compliance exports · 1-yr retention</li><li>SSO/SAML · priority support</li></ul>
       <a class="btn pri" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20design%20partner">Become a design partner</a></div>

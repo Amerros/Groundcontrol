@@ -164,7 +164,13 @@ const hhmm=ts=>new Date(ts).toISOString().slice(11,19)+"Z";
 function toast(kind,t,s){const el=document.createElement("div");el.className="toast "+kind;el.innerHTML=`<b>${esc(t)}</b><span>${esc(s)}</span>`;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),4600)}
 
 const CFG_KEY="gc-live-config";
-let db=null, state={actions:[],agents:[],policies:[],controls:{frozen:false},expanded:new Set(),connected:false,user:null,org:null,orgName:""};
+// Hosted deploy (Vercel): bake in your project's PUBLIC url + anon key and the
+// config screen disappears for every visitor. These are not secrets.
+const BAKED={url:"",key:""};
+// Pricing-page limits, mirrored from supabase/schema-v4.sql (the DB enforces them)
+const PLAN_LIMITS={trial:[10,30],starter:[3,30],team:[10,90],business:[null,365],enterprise:[null,3650]};
+const PLAN_ORDER=["trial","starter","team","business","enterprise"];
+let db=null, state={actions:[],agents:[],policies:[],controls:{frozen:false},expanded:new Set(),connected:false,user:null,org:null,orgName:"",orgRow:null};
 
 /* ---------- audit chain verification (mirrors gate/chain.js) ---------- */
 function stableStringify(v){
@@ -273,23 +279,43 @@ async function afterAuth(){
     ({data:mems}=await db.from("memberships").select("org_id, orgs(name)").limit(1));
   }
   state.org=mems[0].org_id;state.orgName=mems[0].orgs?.name||"My Company";
-  await fetchAll();render();subscribe();
+  await fetchAll();render();subscribe();billingReturn();
   if(window._gcPoll)clearInterval(window._gcPoll);
   window._gcPoll=setInterval(async()=>{try{await fetchAll();render()}catch(e){}},15000);
 }
 async function signOut(){await db.auth.signOut();location.reload()}
 
+/* ---------- billing (Stripe Checkout via /api/stripe-checkout on the hosted deploy) ---------- */
+async function upgrade(plan){
+  const{data:{session}}=await db.auth.getSession();
+  if(!session){toast("bad","Sign in first","");return}
+  try{
+    const r=await fetch("/api/stripe-checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan})});
+    const j=await r.json();
+    if(j.url)location.href=j.url;
+    else toast("bad","Upgrade failed",j.error||"unexpected response");
+  }catch(e){toast("bad","Billing unavailable","the /api endpoints only exist on the hosted (Vercel) deploy")}
+}
+function billingReturn(){
+  const q=new URLSearchParams(location.search),b=q.get("billing");
+  if(!b)return;
+  history.replaceState(null,"",location.pathname);
+  if(b==="success")toast("ok","Plan upgraded 🎉","Stripe confirmed your subscription — new limits apply immediately");
+  else toast("warn","Checkout cancelled","your plan is unchanged");
+}
+
 /* ---------- data (RLS scopes every query to the user's org) ---------- */
 async function fetchAll(){
-  const [a,g,p,c]=await Promise.all([
+  const [a,g,p,c,o]=await Promise.all([
     db.from("actions").select("*").order("ts",{ascending:false}).limit(120),
     db.from("agents").select("*").order("id"),
     db.from("policies").select("*").order("ord"),
     db.from("controls").select("*").eq("org_id",state.org).maybeSingle(),
+    db.from("orgs").select("*").eq("id",state.org).maybeSingle(),
   ]);
   if(a.error)throw a.error;
   state.actions=a.data||[];state.agents=g.data||[];state.policies=p.data||[];
-  state.controls=c.data||{frozen:false};
+  state.controls=c.data||{frozen:false};state.orgRow=o.data||null;
 }
 function subscribe(){
   db.channel("gc-live")
@@ -460,6 +486,24 @@ function statsRow(){
     <div class="stat"><div class="k">Denied · 24h</div><div class="v num">${denied}</div></div>
   </div>`;
 }
+function planCard(){
+  const plan=state.orgRow?.plan||"trial";
+  const [maxA,ret]=PLAN_LIMITS[plan]||[null,30];
+  const used=state.agents.length;
+  const atLimit=maxA!=null&&used>=maxA;
+  const ups=PLAN_ORDER.slice(PLAN_ORDER.indexOf(plan)+1).filter(p=>["starter","team","business"].includes(p));
+  const label={starter:"Starter $199/mo",team:"Team $499/mo",business:"Business $1,499/mo"};
+  return `<div class="card"><div class="hd"><h3>Plan</h3><span class="sp"></span><span class="pill ${plan==="trial"?"hold":"clear"}">${esc(plan)}</span></div><div class="bd">
+    <div class="fmeta" style="margin-bottom:10px">
+      <span class="num" style="${atLimit?"color:var(--bad);font-weight:600":""}">${used}${maxA!=null?" / "+maxA:""} agents</span>
+      <span>${ret>=365?Math.round(ret/365)+"-year":ret+"-day"} action retention</span>
+      ${["team","business","enterprise","trial"].includes(plan)?`<span>Slack / Teams approvals ✓</span>`:""}
+    </div>
+    ${atLimit?`<div class="reason" style="margin-bottom:10px">Agent limit reached — new agents will be refused until you upgrade.</div>`:""}
+    ${plan==="trial"?`<div class="ds" style="font-size:12px;color:var(--ink3);margin-bottom:10px">Free pilot — pick a plan to keep your gate when it ends.</div>`:""}
+    <div class="chips">${ups.map(p=>`<button class="btn sm ${p==="business"?"pri":""}" data-up="${p}">Upgrade → ${label[p]}</button>`).join("")||`<span class="ds" style="font-size:12px;color:var(--ink3)">You're on the top self-serve plan — <a href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20Enterprise" style="color:var(--accent)">talk to us about Enterprise</a>.</span>`}</div>
+  </div></div>`;
+}
 function render(){
   const pend=state.actions.filter(a=>a.verdict==="hold");
   $("#app").innerHTML=`
@@ -506,7 +550,8 @@ function render(){
       </div></div></div>
     </div>
     <div>
-      <div class="card"><div class="hd"><h3>Agents</h3></div><div class="bd">
+      ${planCard()}
+      <div class="card" style="margin-top:16px"><div class="hd"><h3>Agents</h3></div><div class="bd">
         ${state.agents.map(a=>`<div class="arowline">
           <span class="aname">${esc(a.id)}</span>
           <span class="pill ${a.status==="active"?"clear":"deny"}">${esc(a.status)}</span>
@@ -528,6 +573,7 @@ function render(){
   $("#connect").onclick=openWizard;
   $("#freeze").onclick=toggleFreeze;
   $("#verify").onclick=verifyChain;
+  document.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>upgrade(b.dataset.up));
   document.querySelectorAll("[data-rev]").forEach(b=>b.onclick=()=>setStatus(b.dataset.rev,state.agents.find(a=>a.id===b.dataset.rev).status==="revoked"?"active":"revoked"));
   document.querySelectorAll("[data-appr]").forEach(b=>b.onclick=e=>{e.stopPropagation();decide(b.dataset.appr,true)});
   document.querySelectorAll("[data-deny]").forEach(b=>b.onclick=e=>{e.stopPropagation();decide(b.dataset.deny,false)});
@@ -549,7 +595,7 @@ async function boot(){
       history.replaceState(null,"",location.pathname);
     }
   }
-  const c=JSON.parse(localStorage.getItem(CFG_KEY)||"null");
+  const c=BAKED.url&&BAKED.key?BAKED:JSON.parse(localStorage.getItem(CFG_KEY)||"null");
   if(!c){renderProjectConfig();return}
   try{
     db=window.supabase.createClient(c.url,c.key);
