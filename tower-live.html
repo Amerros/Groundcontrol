@@ -297,11 +297,30 @@ async function upgrade(plan){
   }catch(e){toast("bad","Billing unavailable","the /api endpoints only exist on the hosted (Vercel) deploy")}
 }
 function billingReturn(){
-  const q=new URLSearchParams(location.search),b=q.get("billing");
-  if(!b)return;
+  const q=new URLSearchParams(location.search),b=q.get("billing"),s=q.get("slack");
+  if(!b&&!s)return;
   history.replaceState(null,"",location.pathname);
   if(b==="success")toast("ok","Plan upgraded 🎉","Stripe confirmed your subscription — new limits apply immediately");
-  else toast("warn","Checkout cancelled","your plan is unchanged");
+  else if(b)toast("warn","Checkout cancelled","your plan is unchanged");
+  if(s==="connected")toast("ok","Slack connected ✓","clearance requests will ping "+(q.get("channel")||"your channel")+" with Approve/Deny buttons");
+  else if(s)toast("bad","Slack connect failed",s.replace(/_/g," "));
+}
+
+/* ---------- Add to Slack (per-org, one click; /api/slack-oauth on the hosted deploy) ---------- */
+async function slackConnect(){
+  const{data:{session}}=await db.auth.getSession();
+  if(!session){toast("bad","Sign in first","");return}
+  try{
+    const r=await fetch("/api/slack-oauth",{method:"POST",headers:{Authorization:"Bearer "+session.access_token}});
+    const j=await r.json();
+    if(j.url)location.href=j.url;
+    else toast("bad","Slack connect failed",j.error||"unexpected response");
+  }catch(e){toast("bad","Slack unavailable","the /api endpoints only exist on the hosted (Vercel) deploy")}
+}
+async function slackDisconnect(){
+  const{error}=await db.from("orgs").update({slack_webhook_url:null,slack_channel:null}).eq("id",state.org);
+  if(error)toast("bad","Disconnect failed",error.message);
+  else{toast("ok","Slack disconnected","approvals stay in this console");await fetchAll();render()}
 }
 
 /* ---------- data (RLS scopes every query to the user's org) ---------- */
@@ -497,8 +516,11 @@ function planCard(){
     <div class="fmeta" style="margin-bottom:10px">
       <span class="num" style="${atLimit?"color:var(--bad);font-weight:600":""}">${used}${maxA!=null?" / "+maxA:""} agents</span>
       <span>${ret>=365?Math.round(ret/365)+"-year":ret+"-day"} action retention</span>
-      ${["team","business","enterprise","trial"].includes(plan)?`<span>Slack / Teams approvals ✓</span>`:""}
     </div>
+    ${["team","business","enterprise","trial"].includes(plan)?(state.orgRow?.slack_webhook_url
+      ?`<div class="arow" style="margin-bottom:10px;font-size:12.5px"><span style="color:var(--ok)">✓ Slack connected</span><span class="mono" style="color:var(--ink3)">${esc(state.orgRow.slack_channel||"")}</span><span class="sp"></span><button class="btn sm" data-slackoff>Disconnect</button></div>`
+      :`<div class="arow" style="margin-bottom:10px"><button class="btn sm" data-slackon><svg width="14" height="14" viewBox="0 0 122.8 122.8" aria-hidden="true"><path d="M25.8 77.6a12.9 12.9 0 1 1-12.9-12.9h12.9zm6.5 0a12.9 12.9 0 0 1 25.8 0v32.3a12.9 12.9 0 0 1-25.8 0z" fill="#e01e5a"/><path d="M45.2 25.8a12.9 12.9 0 1 1 12.9-12.9v12.9zm0 6.5a12.9 12.9 0 0 1 0 25.8H12.9a12.9 12.9 0 0 1 0-25.8z" fill="#36c5f0"/><path d="M97 45.2a12.9 12.9 0 1 1 12.9 12.9H97zm-6.5 0a12.9 12.9 0 0 1-25.8 0V12.9a12.9 12.9 0 0 1 25.8 0z" fill="#2eb67d"/><path d="M77.6 97a12.9 12.9 0 1 1-12.9 12.9V97zm0-6.5a12.9 12.9 0 0 1 0-25.8h32.3a12.9 12.9 0 0 1 0 25.8z" fill="#ecb22e"/></svg> Add to Slack</button><span style="font-size:12px;color:var(--ink3)">get Approve/Deny in your channel</span></div>`)
+    :`<div class="ds" style="font-size:12px;color:var(--ink3);margin-bottom:10px">Slack approvals are included from the Team plan.</div>`}
     ${atLimit?`<div class="reason" style="margin-bottom:10px">Agent limit reached — new agents will be refused until you upgrade.</div>`:""}
     ${plan==="trial"?`<div class="ds" style="font-size:12px;color:var(--ink3);margin-bottom:10px">Free pilot — pick a plan to keep your gate when it ends.</div>`:""}
     <div class="chips">${ups.map(p=>`<button class="btn sm ${p==="business"?"pri":""}" data-up="${p}">Upgrade → ${label[p]}</button>`).join("")||`<span class="ds" style="font-size:12px;color:var(--ink3)">You're on the top self-serve plan — <a href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20Enterprise" style="color:var(--accent)">talk to us about Enterprise</a>.</span>`}</div>
@@ -574,6 +596,8 @@ function render(){
   $("#freeze").onclick=toggleFreeze;
   $("#verify").onclick=verifyChain;
   document.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>upgrade(b.dataset.up));
+  document.querySelectorAll("[data-slackon]").forEach(b=>b.onclick=slackConnect);
+  document.querySelectorAll("[data-slackoff]").forEach(b=>b.onclick=slackDisconnect);
   document.querySelectorAll("[data-rev]").forEach(b=>b.onclick=()=>setStatus(b.dataset.rev,state.agents.find(a=>a.id===b.dataset.rev).status==="revoked"?"active":"revoked"));
   document.querySelectorAll("[data-appr]").forEach(b=>b.onclick=e=>{e.stopPropagation();decide(b.dataset.appr,true)});
   document.querySelectorAll("[data-deny]").forEach(b=>b.onclick=e=>{e.stopPropagation();decide(b.dataset.deny,false)});

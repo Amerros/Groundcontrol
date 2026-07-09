@@ -60,19 +60,20 @@ export function createNotifier({ slackUrl, teamsUrl, consoleUrl, log = () => {} 
   }
 
   // h = { id, agent, server, cmd, risk, score, factors, reason, policy }
-  function notifyHold(h) {
-    if (!enabled) return;
-    if (slackUrl) post(slackUrl, slackBlocks(h)).catch((e) => log(`slack notify failed: ${e.message}`));
-    if (teamsUrl) post(teamsUrl, teamsCard(h)).catch((e) => log(`teams notify failed: ${e.message}`));
+  // over = { slackUrl, teamsUrl } — per-org webhooks ("Add to Slack") beat the env defaults.
+  function notifyHold(h, over = {}) {
+    const s = over.slackUrl ?? slackUrl, t = over.teamsUrl ?? teamsUrl;
+    if (s) post(s, slackBlocks(h)).catch((e) => log(`slack notify failed: ${e.message}`));
+    if (t) post(t, teamsCard(h)).catch((e) => log(`teams notify failed: ${e.message}`));
   }
 
   // Follow-up once the hold is resolved (webhooks can't edit, so post a short update).
-  function notifyDecision(h, verdict, by) {
-    if (!enabled) return;
+  function notifyDecision(h, verdict, by, over = {}) {
+    const s = over.slackUrl ?? slackUrl, t = over.teamsUrl ?? teamsUrl;
     const icon = verdict === "approved" ? "✅" : verdict === "denied" ? "⛔" : "⌛";
     const line = `${icon} ${verdict.toUpperCase()} (${by}) — ${h.agent}: \`${h.cmd}\``;
-    if (slackUrl) post(slackUrl, { text: line }).catch((e) => log(`slack notify failed: ${e.message}`));
-    if (teamsUrl) post(teamsUrl, { type: "message", attachments: [{ contentType: "application/vnd.microsoft.card.adaptive", content: { type: "AdaptiveCard", version: "1.4", $schema: "http://adaptivecards.io/schemas/adaptive-card.json", body: [{ type: "TextBlock", wrap: true, text: `${icon} **${verdict.toUpperCase()}** (${by}) — ${h.agent}: ${h.cmd}` }] } }] }).catch((e) => log(`teams notify failed: ${e.message}`));
+    if (s) post(s, { text: line }).catch((e) => log(`slack notify failed: ${e.message}`));
+    if (t) post(t, { type: "message", attachments: [{ contentType: "application/vnd.microsoft.card.adaptive", content: { type: "AdaptiveCard", version: "1.4", $schema: "http://adaptivecards.io/schemas/adaptive-card.json", body: [{ type: "TextBlock", wrap: true, text: `${icon} **${verdict.toUpperCase()}** (${by}) — ${h.agent}: ${h.cmd}` }] } }] }).catch((e) => log(`teams notify failed: ${e.message}`));
   }
 
   return { enabled, notifyHold, notifyDecision };

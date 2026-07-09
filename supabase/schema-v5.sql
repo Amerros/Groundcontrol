@@ -1,0 +1,16 @@
+-- GroundControl v0.6 — "ADD TO SLACK".
+-- Run AFTER schema-v4.sql. Idempotent.
+--
+-- Each org connects its own Slack channel with one click (OAuth via
+-- api/slack-oauth.js) — the webhook lives on the org row, so one hosted
+-- gateway serving ten companies pings ten different channels.
+
+alter table orgs add column if not exists slack_webhook_url text;
+alter table orgs add column if not exists slack_channel text;
+
+-- Column-level lockdown on orgs. Without this, the org_update RLS policy lets
+-- any member UPDATE any column — including giving themselves plan='business'
+-- for free. Console users may rename the org and manage its Slack connection;
+-- plan/stripe columns are written only by the service_role (Stripe webhook).
+revoke update on table orgs from authenticated, anon;
+grant update (name, slack_webhook_url, slack_channel) on table orgs to authenticated;

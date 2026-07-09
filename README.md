@@ -35,7 +35,7 @@ GroundControl is a real multi-tenant SaaS: each **company (org)** is isolated by
 
 When the gate holds an action, approvers get pinged where they live:
 
-- **Slack** — set `SLACK_WEBHOOK_URL` in `gate/.env` (Slack app → Incoming Webhooks). The message carries the command, risk score + factors, the agent's reasoning, and **Approve / Deny buttons**. Point the Slack app's *Interactivity Request URL* at `https://<your-vercel-app>/api/slack` (signed-request verification via `SLACK_SIGNING_SECRET` on Vercel) and the buttons decide the action for real — the waiting gate unblocks within ~2 s and the decision lands in the audit chain, same as a console click.
+- **Slack** — customers click **"Add to Slack"** in the console's Plan card (v0.6): Slack asks which channel, one click, done — the webhook is stored on *their org row* (`supabase/schema-v5.sql`), so one hosted gateway pings each company's own channel. The message carries the command, risk score + factors, the agent's reasoning, and **Approve / Deny buttons** that decide the action for real — the waiting gate unblocks within ~2 s and the decision lands in the audit chain, same as a console click. Vendor setup (once): Slack app with *Incoming Webhooks* on, *OAuth Redirect URL* `https://<your-vercel-app>/api/slack-oauth`, *Interactivity Request URL* `https://<your-vercel-app>/api/slack`; env vars `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` on Vercel. (`SLACK_WEBHOOK_URL` in `gate/.env` still works as a single-tenant fallback.)
 - **Teams** — set `TEAMS_WEBHOOK_URL` (channel → Workflows → *"Post to a channel when a webhook request is received"*). Approvers get an Adaptive Card with the details and a deep link into the clearance queue.
 
 Notifications are a **Team-plan feature** (trials included) — the gate checks the org's plan before sending. `GC_CONSOLE_URL` controls the links.
@@ -48,7 +48,7 @@ Run `supabase/schema-v4.sql`. The pricing page's numbers are enforced **in the d
 
 The static site (landing, demo, Tower console) plus the `api/` serverless endpoints (Slack interactivity, Stripe checkout + webhook, retention cron) deploy to Vercel as-is — import the GitHub repo, no build step. Before deploying, bake your Supabase URL + anon key into `tower-live.html` (the `BAKED` constant at the top of its script) so visitors skip the config screen. **The gateway itself does not run on Vercel** — it's a long-lived process (MCP sessions, approval waits); run `gate/` on a VPS/Fly/Railway or locally next to the agent.
 
-Vercel env vars: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_BUSINESS`, `SLACK_SIGNING_SECRET`, `CRON_SECRET`.
+Vercel env vars: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_BUSINESS`, `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, `CRON_SECRET`.
 
 ## Setup
 
