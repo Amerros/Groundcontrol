@@ -25,7 +25,8 @@ const log = (...a) => console.error("[gc-http]", ...a);
 const CFG = JSON.parse(readFileSync(join(HERE, "gateway.config.json"), "utf8"));
 const {
   SUPABASE_URL, SUPABASE_SERVICE_KEY,
-  GC_PORT = "8760",
+  PORT,                    // injected by Railway/Fly/Render — takes precedence
+  GC_PORT = PORT || "8760",
   GC_ADMIN_KEY = "",
   GC_ORG_ID = "",
   GC_DRY_RUN = CFG.builtin?.kubectl?.dryRun === false ? "0" : "1",
