@@ -168,7 +168,9 @@ tbody tr:hover{background:var(--raised)}
 .astats b{font-weight:600;color:var(--ink)}
 .abar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--raised)}
 .abar i{display:block;height:100%}
-.actl{display:flex;gap:8px;align-items:center}
+.actl{display:flex;gap:8px;row-gap:10px;align-items:center;flex-wrap:wrap;min-width:0}
+.actl .sel{min-width:0;max-width:100%}
+.actl button{margin-left:auto}
 .sel{background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12.5px}
 /* sandboxes */
 .meter{height:5px;border-radius:99px;background:var(--raised);overflow:hidden;min-width:70px}
