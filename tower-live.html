@@ -785,8 +785,9 @@ function openWizard(){
           <span class="chipb ${w.mode==="local"?"on":""}" data-m="local">Self-hosted gateway — advanced<small>the gate runs on your own machine</small></span>
         </div>
         <label>Trust level</label><div class="chips">${["read-only","guarded","autonomous"].map(t=>`<span class="chipb ${w.trust===t?"on":""}" data-t="${t}">${t}<small>${t==="read-only"?"only low-risk actions":t==="guarded"?"risky actions need approval":"medium risk auto-clears"}</small></span>`).join("")}</div>
-        <label>Systems to gate <span style="color:var(--ink3)">(Kubernetes/kubectl always included)</span></label>
-        ${cats}
+        ${w.mode==="local"
+          ?`<label>Systems to gate <span style="color:var(--ink3)">(Kubernetes/kubectl always included)</span></label>${cats}`
+          :`<label>Systems gated</label><p class="sub" style="margin:4px 0 0">The hosted gateway fronts <b>Kubernetes</b> (kubectl, safe dry-run) plus a <b>demo business system</b> — everything you need to evaluate risk scoring, holds, and approvals. To put <b>your own</b> systems (GitHub, Postgres, Slack…) behind the gate, switch to the self-hosted gateway — your credentials stay on your infrastructure. We'll set it up with you.</p>`}
         <div class="foot"><button class="btn sm" id="wx">Cancel</button><button class="btn pri" id="wnext">Create agent →</button></div></div>`;
       root.querySelectorAll("[data-m]").forEach(c=>c.onclick=()=>{w.mode=c.dataset.m;draw()});
       root.querySelectorAll("[data-t]").forEach(c=>c.onclick=()=>{w.trust=c.dataset.t;draw()});
