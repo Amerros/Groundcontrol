@@ -75,11 +75,28 @@ export async function POST(request) {
   const { data: gen, error: genErr } = await db.auth.admin.generateLink({ type: "invite", email, options: { redirectTo } });
   if (!genErr && gen?.user) { invitee = gen.user; link = gen.properties?.action_link ?? null; }
   else {
-    isNew = false; // already registered → add directly, email them a sign-in link
+    isNew = false; // account already exists
     invitee = await findUserByEmail(db, email);
     if (!invitee) return json({ error: `couldn't invite ${email}: ${genErr?.message || "unknown error"}` }, 500);
-    const { data: ml } = await db.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo } });
-    link = ml?.properties?.action_link ?? redirectTo;
+
+    // Re-invite case: an account created by a previous invite that was never
+    // accepted (no confirmed email, member of nothing). Recreate it so the
+    // person gets a FRESH invite link + password screen instead of a dead end.
+    const { count: elsewhere } = await db.from("memberships").select("org_id", { count: "exact", head: true }).eq("user_id", invitee.id);
+    if (!invitee.email_confirmed_at && (elsewhere ?? 0) === 0) {
+      await db.auth.admin.deleteUser(invitee.id).catch(() => {});
+      const { data: gen2, error: g2e } = await db.auth.admin.generateLink({ type: "invite", email, options: { redirectTo } });
+      if (!g2e && gen2?.user) { invitee = gen2.user; link = gen2.properties?.action_link ?? null; isNew = true; }
+      else return json({ error: `couldn't re-invite ${email}: ${g2e?.message || "unknown error"}` }, 500);
+    }
+    if (!isNew) { // genuinely existing account → sign-in link (recovery as fallback)
+      const { data: ml, error: mlErr } = await db.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo } });
+      if (!mlErr && ml?.properties?.action_link) link = ml.properties.action_link;
+      else {
+        const { data: rc } = await db.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
+        link = rc?.properties?.action_link ?? redirectTo;
+      }
+    }
   }
 
   const { error: memErr } = await db.from("memberships").insert({ org_id: mem.org_id, user_id: invitee.id, role, email, invited_by: user.id });

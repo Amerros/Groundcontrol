@@ -228,7 +228,12 @@ tbody tr:hover{background:var(--raised)}
 .pgsub{margin:0 0 18px;color:var(--ink2);font-size:13px}
 .mt{margin-top:14px}
 /* setup / auth screens */
-.setup{max-width:520px;margin:60px auto;padding:0 20px}
+.authbar{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--surface)}
+.authbar .brand{padding:0}
+.authbar .sp{flex:1}
+.authbar a.site{font-size:13px;color:var(--ink2);text-decoration:none}
+.authbar a.site:hover{color:var(--ink)}
+.setup{max-width:520px;margin:56px auto;padding:0 20px}
 .setup .card{padding:26px}
 .setup h1{font:700 21px var(--disp);margin:0 0 6px;letter-spacing:-.015em}
 .setup p{color:var(--ink2);font-size:13.5px;margin:0 0 18px}
@@ -598,17 +603,28 @@ function billingReturn(){
   if(b||s)location.hash="#/billing";
 }
 
+/* ============ auth chrome: brand bar on every pre-login screen ============ */
+const authChrome=inner=>`
+  <div class="authbar">
+    <a class="brand" href="index.html">
+      <span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="m12 15.6 2.9 2.9 5.2-5.9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span><b>Ephor</b><small>Tower Console</small></span>
+    </a>
+    <span class="sp"></span>
+    <a class="site" href="index.html">← Back to ephor.dev</a>
+  </div>${inner}`;
+
 /* ============ screen 1: project config (skipped when BAKED is set) ============ */
 function renderProjectConfig(err){
   const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}");
-  $("#app").innerHTML=`<div class="setup"><div class="card">
+  $("#app").innerHTML=authChrome(`<div class="setup"><div class="card">
     <h1>Ephor</h1>
     <p>Point the console at your Ephor backend. Use the Supabase project URL + <b>anon public</b> key (Settings → API). These aren't secrets; on a real deployment they're baked in.</p>
     <label for="su">Project URL</label><input id="su" placeholder="https://xxxx.supabase.co" value="${esc(c.url||"")}">
     <label for="sk">Anon public key</label><input id="sk" placeholder="eyJhbGciOi…" value="${esc(c.key||"")}">
     ${err?`<div class="err">${esc(err)}</div>`:""}
     <button class="btn pri" id="go">Continue</button>
-  </div></div>`;
+  </div></div>`);
   $("#go").onclick=()=>{
     const url=$("#su").value.trim().replace(/\/$/,""),key=$("#sk").value.trim();
     if(!/^https:\/\/.+supabase\.co$/.test(url)||key.length<40){renderProjectConfig("That doesn't look like a Supabase URL + anon key.");return}
@@ -619,7 +635,7 @@ function renderProjectConfig(err){
 /* ============ screen 2: sign in / sign up ============ */
 function renderAuth(mode,err){
   mode=mode||"login";
-  $("#app").innerHTML=`<div class="setup"><div class="card">
+  $("#app").innerHTML=authChrome(`<div class="setup"><div class="card">
     <h1>${mode==="signup"?"Create your company":"Sign in"}</h1>
     <p>${mode==="signup"?"Your company gets its own isolated environment — agents, policies, and audit log no one else can see. Free 14-day pilot, no card.":"Welcome back to your Ephor Tower."}</p>
     ${mode==="signup"?`<label for="ao">Company name</label><input id="ao" placeholder="Acme Inc." autocomplete="organization">`:""}
@@ -628,7 +644,7 @@ function renderAuth(mode,err){
     ${err?`<div class="err">${esc(err)}</div>`:""}
     <button class="btn pri" id="ago">${mode==="signup"?"Create company →":"Sign in →"}</button>
     <p style="margin-top:14px;font-size:12.5px">${mode==="signup"?`Already have an account? <a href="#" id="tolog" style="color:var(--accent)">Sign in</a>`:`New here? <a href="#" id="tosign" style="color:var(--accent)">Create your company</a>`}</p>
-  </div></div>`;
+  </div></div>`);
   const tl=$("#tolog"),ts=$("#tosign");
   if(tl)tl.onclick=e=>{e.preventDefault();renderAuth("login")};
   if(ts)ts.onclick=e=>{e.preventDefault();renderAuth("signup")};
@@ -1397,14 +1413,14 @@ applyTheme();
 
 /* ============ boot ============ */
 function renderSetPassword(err){
-  $("#app").innerHTML=`<div class="setup"><div class="card">
+  $("#app").innerHTML=authChrome(`<div class="setup"><div class="card">
     <h1>Welcome to the team</h1>
     <p>Your invite is confirmed — pick a password and you'll land straight in your company's Tower.</p>
     <label for="np">Choose a password</label><input id="np" type="password" placeholder="••••••••" autocomplete="new-password">
     <label for="np2">Repeat it</label><input id="np2" type="password" placeholder="••••••••" autocomplete="new-password">
     ${err?`<div class="err">${esc(err)}</div>`:""}
     <button class="btn pri" id="npgo">Enter the Tower →</button>
-  </div></div>`;
+  </div></div>`);
   $("#npgo").onclick=async()=>{
     const p=$("#np").value,p2=$("#np2").value;
     if(p.length<6){renderSetPassword("Use at least 6 characters.");return}
