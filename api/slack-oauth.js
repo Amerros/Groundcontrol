@@ -80,7 +80,7 @@ export async function GET(request) {
 
   await fetch(hook.url, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: "✅ GroundControl connected — clearance requests from your agents will appear here with Approve/Deny buttons." }),
+    body: JSON.stringify({ text: "✅ Ephor connected — clearance requests from your agents will appear here with Approve/Deny buttons." }),
   }).catch(() => {});
   return back("slack=connected&channel=" + encodeURIComponent(hook.channel ?? ""));
 }

@@ -1,4 +1,4 @@
--- GroundControl v0.9 — TEAMS & PERSONALIZATION.
+-- Ephor v0.9 — TEAMS & PERSONALIZATION.
 -- Run AFTER schema-v5.sql. Idempotent.
 --
 --   • Invite teammates by email — seats enforced per plan IN THE DATABASE:

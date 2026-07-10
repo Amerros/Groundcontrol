@@ -1,4 +1,4 @@
-// GroundControl policy engine — first enabled match decides, trust gate can promote hold→allow.
+// Ephor policy engine — first enabled match decides, trust gate can promote hold→allow.
 
 export const READS = ["get", "list", "describe", "logs", "top", "explain", "api-resources", "version", "config"];
 

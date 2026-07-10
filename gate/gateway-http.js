@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// GroundControl hosted gateway — one process, many agents, over the network.
+// Ephor hosted gateway — one process, many agents, over the network.
 //
 // Run it once (on a server, or locally) and remote agents connect over HTTP with
 // a bearer token instead of installing anything. Each token maps to an agent
@@ -60,13 +60,13 @@ app.post("/connect", async (req, res) => {
   if (!org_id) return res.status(400).json({ error: "org_id required (set GC_ORG_ID or pass org_id) — every agent belongs to a company/org" });
   const token = "gck_" + randomUUID().replace(/-/g, "");
   const { error } = await db.from("agents").upsert(
-    { id: agent_id, name: agent_id, kind: "MCP agent", conn: "GroundControl (hosted)", ns, trust, budget_per_hour, token, status: "active", org_id },
+    { id: agent_id, name: agent_id, kind: "MCP agent", conn: "Ephor (hosted)", ns, trust, budget_per_hour, token, status: "active", org_id },
     { onConflict: "id" });
   if (error) return res.status(500).json({ error: error.message });
   const base = `${req.protocol}://${req.get("host")}`;
   log(`provisioned agent "${agent_id}" (trust ${trust})`);
   res.json({ agent_id, token, endpoint: `${base}/mcp`,
-    mcp_config: { mcpServers: { groundcontrol: { type: "http", url: `${base}/mcp`, headers: { Authorization: `Bearer ${token}` } } } } });
+    mcp_config: { mcpServers: { ephor: { type: "http", url: `${base}/mcp`, headers: { Authorization: `Bearer ${token}` } } } } });
 });
 
 // MCP Streamable HTTP endpoint.

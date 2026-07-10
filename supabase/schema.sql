@@ -1,4 +1,4 @@
--- GroundControl v0.1 schema
+-- Ephor v0.1 schema
 -- Run this once in the Supabase SQL editor (Dashboard → SQL Editor → New query → paste → Run).
 
 create table if not exists agents (

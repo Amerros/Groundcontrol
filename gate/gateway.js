@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// GroundControl stdio gateway — one agent per process (Claude Code / Desktop / Cursor
+// Ephor stdio gateway — one agent per process (Claude Code / Desktop / Cursor
 // launch this over stdio). Identity comes from GC_AGENT_ID. Shared engine in core.js.
 
 import "dotenv/config";

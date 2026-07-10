@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>GroundControl — demo film</title>
+<title>Ephor — demo film</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -145,7 +145,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
         <div class="scr" id="term"></div>
       </div>
       <div class="panel tower">
-        <div class="bar"><i style="background:var(--accent);border-radius:8px"></i><span class="ttl" style="color:var(--ink)">GROUNDCONTROL · TOWER</span><span class="lv">● LIVE</span></div>
+        <div class="bar"><i style="background:var(--accent);border-radius:8px"></i><span class="ttl" style="color:var(--ink)">EPHOR · TOWER</span><span class="lv">● LIVE</span></div>
         <div class="scr" id="tower"></div>
       </div>
     </div>
@@ -158,7 +158,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
       <div class="smsg" id="smsg">
         <span class="sav"><svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span>
         <div class="sbody">
-          <div class="swho">GroundControl <small>APP · just now</small></div>
+          <div class="swho">Ephor <small>APP · just now</small></div>
           <div class="shdr">⚠️ Clearance requested</div>
           <div class="scmd">kubernetes.kubectl — delete deployment payments-api -n payments</div>
           <div class="sctx">Agent: <b style="color:#d1d2d3">claude-sre</b> &nbsp;·&nbsp; Risk: <b style="color:#e8912d">high (85/100)</b> &nbsp;·&nbsp; Held by: Destructive ops need clearance</div>
@@ -174,7 +174,21 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
   <section class="scene" id="sd">
     <div class="bwin">
       <div class="bbar"><i></i><i></i><i></i><span class="url">tower.yourcompany.com/overview</span></div>
-      <div class="vp"><iframe src="../app.html" title="GroundControl Tower"></iframe></div>
+      <div class="vp"><iframe src="../app.html" title="Ephor Tower"></iframe></div>
+    </div>
+  </section>
+
+  <!-- SSEC: credentials never leave your infra -->
+  <section class="scene" id="ssec">
+    <div class="split" style="padding:150px 120px 170px">
+      <div class="panel" style="background:var(--surface)">
+        <div class="bar"><i style="background:var(--ok);border-radius:8px"></i><span class="ttl" style="color:var(--ink)">YOUR INFRASTRUCTURE</span><span class="lv">DATA PLANE</span></div>
+        <div class="scr" id="secl" style="font:28px/2.1 var(--sans)"></div>
+      </div>
+      <div class="panel" style="background:var(--term)">
+        <div class="bar"><i style="background:var(--accent);border-radius:8px"></i><span class="ttl">EPHOR CLOUD</span><span class="lv" style="color:var(--info,#7ab3f2)">CONTROL PLANE</span></div>
+        <div class="scr" id="secr" style="font:28px/2.1 var(--sans)"></div>
+      </div>
     </div>
   </section>
 
@@ -189,7 +203,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 
   <!-- S5: end card -->
   <section class="scene" id="s5">
-    <div class="logo"><span class="bx"><svg width="52" height="52" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span><span class="nm">GroundControl</span></div>
+    <div class="logo"><span class="bx"><svg width="52" height="52" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span><span class="nm">Ephor</span></div>
     <h2>Control every AI agent<br>before it touches <b>production</b>.</h2>
     <div class="sub">POLICY GATE · RISK SCORING · SLACK APPROVALS · FLIGHT RECORDER</div>
     <div class="cta">Free 14-day pilot for early teams</div>
@@ -197,7 +211,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 
   <div id="cap"></div>
   <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l16 11.5-7.3 1L16 21.8l-3.6 1.6-3.3-7.4L4 19.5Z" fill="#fff" stroke="#111" stroke-width="1.4"/></svg>
-  <div class="watermark">GROUNDCONTROL</div>
+  <div class="watermark">EPHOR</div>
 </div>
 
 <script>
@@ -250,7 +264,7 @@ T(13400,()=>{tline("hold","HOLD","delete_customer_record(cus_4813)");cap("High-r
 T(14200,()=>holdCard());
 T(17800,()=>moveCursorTo($("#dbtn"),()=>{$("#stamp").classList.add("show")}));
 T(20200,()=>{tline("deny","DENY","denied by human operator <span class='mut'>· recorded</span>");cap("The agent receives a <b>structured refusal</b> it can reason about.")});
-T(21400,()=>tline("","","<span class='mut'>GroundControl: a human operator DENIED this action. Do not retry.</span>"));
+T(21400,()=>tline("","","<span class='mut'>Ephor: a human operator DENIED this action. Do not retry.</span>"));
 T(23600,()=>$("#cursor").style.opacity=0);
 // S3 — kill switch (same scene, banner)
 T(25000,()=>{cap("Something feels wrong? <b>One kill switch.</b> Every agent. Instantly.");$("#frz").classList.add("show")});
@@ -266,20 +280,29 @@ T(36800,()=>$("#cursor").style.opacity=0);
 T(38000,()=>{scene("#sd");cap("One Tower for the whole fleet — <b>agents, policies, approvals, audit</b>. Live.")});
 const flip=h=>{try{document.querySelector("#sd iframe").contentWindow.location.hash=h}catch(e){}};
 T(41200,()=>flip("#/approvals"));
-T(43600,()=>{flip("#/agents");cap("Per-agent <b>trust levels</b> and instant revocation.")});
-T(46000,()=>{flip("#/policies");cap("Policy-as-code — <b>first match decides</b>. Toggle a rule, the gate obeys.")});
+T(43600,()=>{flip("#/agents");cap("Per-agent <b>trust levels</b>, autonomy budgets, instant revocation.")});
+T(46000,()=>{flip("#/policies");cap("Policy-as-code plus <b>one-click compliance packs</b> — EU AI Act, SOC 2, GDPR.")});
 T(48400,()=>flip("#/audit"));
+T(50400,()=>{flip("#/team");cap("Invite your team by email — <b>seats included</b> in every plan.")});
+T(52800,()=>{flip("#/settings");cap("Every technical knob is <b>yours to tune</b> — live, no restarts.")});
+// SSEC — the security story
+T(55400,()=>{scene("#ssec");cap("<b>Your credentials never leave your infrastructure.</b>")});
+const SECL=["🔑 &nbsp;Your tokens, keys &amp; kubeconfig","⚙️ &nbsp;The gateway process","⚡ &nbsp;Execution — straight to your systems"];
+const SECR=["📋 &nbsp;The decision trail — proposed, scored, decided","✅ &nbsp;Approvals, policies, Slack pings","🔗 &nbsp;The tamper-evident audit chain"];
+SECL.forEach((t,i)=>T(56200+i*520,()=>{const d=document.createElement("div");d.className="tln";d.innerHTML=`<span class="c" style="color:var(--ink)">${t}</span>`;$("#secl").appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add("show")))}));
+SECR.forEach((t,i)=>T(58000+i*520,()=>{const d=document.createElement("div");d.className="tln";d.innerHTML=`<span class="c">${t}</span>`;$("#secr").appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add("show")))}));
+T(60400,()=>cap("We only ever see the decision trail — <b>no keys, no code, no access</b> to your systems."));
 // S4 — chain
-T(50500,()=>{scene("#s4");cap("Prove compliance <b>cryptographically</b> — verify the chain in one click.")});
+T(63400,()=>{scene("#s4");cap("Prove compliance <b>cryptographically</b> — verify the chain in one click.")});
 const CH=[["proposed","a3f8…c21e","20a1…5b5a"],["decided","20a1…5b5a","8c4d…e910"],["executed","8c4d…e910","f27b…09aa"],["proposed","f27b…09aa","61e3…7c44"],["decided","61e3…7c44","b9a0…d3f7"]];
-CH.forEach((r,i)=>T(51200+i*420,()=>{
+CH.forEach((r,i)=>T(64100+i*420,()=>{
   const el=document.createElement("div");el.className="crow";
   el.innerHTML=`<span class="k">${r[0]}</span><span class="h8">prev ${r[1]}</span><span class="lnk">⟶</span><span class="h8">hash ${r[2]}</span><span style="margin-left:auto;color:var(--ink3)">sha-256</span>`;
   $("#chain").appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add("show")));
 }));
-T(54100,()=>$("#chainok").classList.add("show"));
+T(67000,()=>$("#chainok").classList.add("show"));
 // S5 — end card
-T(57500,()=>{scene("#s5");cap("")});
+T(70500,()=>{scene("#s5");cap("")});
 </script>
 </body>
 </html>

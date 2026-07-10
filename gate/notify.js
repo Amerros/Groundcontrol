@@ -1,4 +1,4 @@
-// GroundControl approval notifications — Slack & Microsoft Teams.
+// Ephor approval notifications — Slack & Microsoft Teams.
 //
 // When the gate parks an action in the clearance queue (HOLD), approvers get
 // pinged where they actually live. Fire-and-forget: a down webhook must never
@@ -45,7 +45,7 @@ export function createNotifier({ slackUrl, teamsUrl, consoleUrl, log = () => {} 
 
   function teamsCard(h) {
     const body = [
-      { type: "TextBlock", size: "Medium", weight: "Bolder", text: "⚠️ GroundControl — clearance requested" },
+      { type: "TextBlock", size: "Medium", weight: "Bolder", text: "⚠️ Ephor — clearance requested" },
       { type: "TextBlock", text: h.cmd, fontType: "Monospace", wrap: true },
       { type: "FactSet", facts: [
         { title: "Agent", value: h.agent }, { title: "System", value: h.server },

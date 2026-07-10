@@ -1,4 +1,4 @@
-# GroundControl — go-to-market kit
+# Ephor — go-to-market kit
 
 Goal: **10 design partners in 30 days**, first paid pilot in 90. Revenue comes from conversations, not features. Everything below is copy-paste ready.
 
@@ -6,7 +6,7 @@ Goal: **10 design partners in 30 days**, first paid pilot in 90. Revenue comes f
 
 1. **Platform / DevOps engineers at 50–500-person companies** already experimenting with Claude Code, Cursor agents, or MCP — they feel the pain personally and can champion internally.
 2. **Security engineers** at companies announcing "AI agent" initiatives on LinkedIn — they're the budget.
-3. **Founders of agent startups** (LangGraph/CrewAI shops) — they need a governance story to close *their* enterprise deals. GroundControl becomes their answer to the security questionnaire.
+3. **Founders of agent startups** (LangGraph/CrewAI shops) — they need a governance story to close *their* enterprise deals. Ephor becomes their answer to the security questionnaire.
 
 Find them: search LinkedIn for "platform engineer" + posts mentioning "AI agents production", K8s/MCP-adjacent Discord/Slack communities (Kubernetes Slack #ai, MCP Discord), HN "Ask HN" threads about agent safety.
 
@@ -16,7 +16,7 @@ Find them: search LinkedIn for "platform engineer" + posts mentioning "AI agents
 >
 > Every company is about to have the same problem: agents are autonomous and non-deterministic, and nobody can answer "what exactly did the agent do, and who said it could?"
 >
-> So I built GroundControl — the identity & policy layer for AI agents:
+> So I built Ephor — the identity & policy layer for AI agents:
 >
 > → every action risk-scored (0–100, with named factors)
 > → reads auto-clear in ms; destructive ops wait for one-click human approval
@@ -62,4 +62,4 @@ Sandbox orchestration UI, multi-cluster fleet views, SSO, Terraform/AWS connecto
 2. (0:08) Terminal: agent asks to `delete deployment payments-api`. Queue pings: **risk 85 — destructive +50, production namespace +15**.
 3. (0:15) Click Deny. Terminal shows the structured refusal the agent receives.
 4. (0:22) Click "Verify audit chain" → "intact, N events." "Cryptographically provable to your auditor."
-5. (0:28) "GroundControl. Free pilot for early teams. Link below."
+5. (0:28) "Ephor. Free pilot for early teams. Link below."

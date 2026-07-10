@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { renameSync, mkdirSync, statSync } from "node:fs";
 import ffmpeg from "ffmpeg-static";
 
-const OUT = "C:/Users/amerr/groundcontrol/demo";
+const OUT = "C:/Users/amerr/groundcontrol/demo"; // repo folder name on disk (brand is Ephor)
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({ args: ["--allow-file-access-from-files"] });
@@ -15,19 +15,19 @@ const ctx = await browser.newContext({
 });
 const page = await ctx.newPage();
 await page.goto("file:///C:/Users/amerr/groundcontrol/demo/demo-video.html");
-await page.waitForTimeout(64000);
+await page.waitForTimeout(78000);
 const video = page.video();
 await ctx.close();
 const webm = await video.path();
 await browser.close();
-renameSync(webm, OUT + "/groundcontrol-demo.webm");
+renameSync(webm, OUT + "/ephor-demo.webm");
 console.log("webm done");
 
 execFileSync(ffmpeg, [
-  "-y", "-i", OUT + "/groundcontrol-demo.webm",
+  "-y", "-i", OUT + "/ephor-demo.webm",
   "-c:v", "libx264", "-preset", "slow", "-crf", "20",
   "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart",
-  OUT + "/groundcontrol-demo.mp4",
+  OUT + "/ephor-demo.mp4",
 ], { stdio: "ignore" });
-const mb = (statSync(OUT + "/groundcontrol-demo.mp4").size / 1e6).toFixed(1);
-console.log(`mp4 done — ${mb} MB → ${OUT}/groundcontrol-demo.mp4`);
+const mb = (statSync(OUT + "/ephor-demo.mp4").size / 1e6).toFixed(1);
+console.log(`mp4 done — ${mb} MB → ${OUT}/ephor-demo.mp4`);

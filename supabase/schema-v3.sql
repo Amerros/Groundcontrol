@@ -1,4 +1,4 @@
--- GroundControl v0.4 — MULTI-TENANCY & AUTH.
+-- Ephor v0.4 — MULTI-TENANCY & AUTH.
 -- Turns the single shared demo into a real SaaS: every company (org) is isolated
 -- by row-level security. A logged-in user only ever sees their org's data.
 -- Run AFTER schema.sql and schema-v2.sql. Idempotent where practical.

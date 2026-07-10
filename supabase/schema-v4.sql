@@ -1,4 +1,4 @@
--- GroundControl v0.5 — BILLING & PLAN ENFORCEMENT.
+-- Ephor v0.5 — BILLING & PLAN ENFORCEMENT.
 -- Run AFTER schema.sql, schema-v2.sql, schema-v3.sql. Idempotent where practical.
 --
 -- The pricing page's numbers become real here, enforced in the DATABASE so both

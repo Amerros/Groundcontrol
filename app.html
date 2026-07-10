@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <!--GC:KEEP-->
-<title>GroundControl · Tower</title>
+<title>Ephor · Tower</title>
 <style>
 /* ================= tokens ================= */
 :root{
@@ -242,7 +242,7 @@ tbody tr:hover{background:var(--raised)}
   <aside class="side">
     <a class="brand" href="index.html" id="homelink" style="text-decoration:none">
       <span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span>
-      <span><b>GroundControl</b><small>Tower Console</small></span>
+      <span><b>Ephor</b><small>Tower Console</small></span>
     </a>
     <nav class="nav" id="nav"></nav>
     <div class="foot">
@@ -283,7 +283,7 @@ tbody tr:hover{background:var(--raised)}
 <script>
 "use strict";
 /* ============================================================
-   GroundControl Tower — demo console
+   Ephor Tower — demo console
    Everything below runs on a simulated cluster feed: a policy
    engine, six agents, and a generator that proposes actions the
    same way real agents would through the MCP proxy / webhook.
@@ -752,9 +752,57 @@ const PAGES={
     const head="ts,agent,verb,command,namespace,risk,outcome,decided_by,policy,latency_ms";
     const csv=[head,...rows.map(a=>[new Date(a.ts).toISOString(),agentById(a.agentId).name,a.verb,'"'+a.cmd.replace(/"/g,'""')+'"',a.ns,a.risk,a.verdict,a.actor,'"'+(a.policy||"")+'"',a.lat].join(","))].join("\n");
     const b=new Blob([csv],{type:"text/csv"}),u=URL.createObjectURL(b),l=document.createElement("a");
-    l.href=u;l.download="groundcontrol-audit.csv";l.click();URL.revokeObjectURL(u);
-    toast("ok","Export ready","groundcontrol-audit.csv");
+    l.href=u;l.download="ephor-audit.csv";l.click();URL.revokeObjectURL(u);
+    toast("ok","Export ready","ephor-audit.csv");
   };
+ }},
+ team:{t:"Team",icon:"users",render(el){
+  const MEMBERS=[["amir@acme.dev","owner","3mo ago"],["sara@acme.dev","admin","2mo ago"],["jonas@acme.dev","operator","3w ago"],["ops-oncall@acme.dev","viewer","5d ago"]];
+  el.innerHTML=`<h2 class="pgttl">Team</h2>
+  <p class="pgsub">Everyone who can sign in to this Tower. Operators approve and manage agents; viewers watch. Seats are part of your plan and enforced in the database.</p>
+  <div class="grid tiles">
+    <div class="card tile"><span class="label">Seats</span><div class="v num">4<span style="font-size:15px;color:var(--ink3)"> / 10</span></div><div class="d">included in the Team plan</div></div>
+    <div class="card tile"><span class="label">Your role</span><div class="v">Owner</div><div class="d">full control</div></div>
+    <div class="card tile" style="grid-column:span 2"><span class="label">Invite a teammate</span>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <input type="email" id="inv" placeholder="teammate@company.com" class="sel" style="flex:1;min-width:180px">
+        <select class="sel" id="invr"><option>operator</option><option>admin</option><option>viewer</option></select>
+        <button class="btn pri sm" id="invgo">Send invite</button>
+      </div>
+      <div class="d" style="margin-top:8px">They get an email, set a password, and land straight in this Tower.</div></div>
+  </div>
+  <div class="card mt"><div class="hd"><h3>Members</h3></div><div class="bd tblwrap"><table>
+    <thead><tr><th>Member</th><th>Role</th><th>Joined</th><th></th></tr></thead>
+    <tbody>${MEMBERS.map(([e,r,j],i)=>`<tr>
+      <td class="mono" style="font-size:12.5px">${e}${i===0?` <span class="risk">you</span>`:""}</td>
+      <td><span class="pill ${r==="owner"?"info":"mut"}">${r}</span></td>
+      <td style="color:var(--ink3);font-size:12.5px">${j}</td>
+      <td style="text-align:right">${i>0?`<button class="btn sm bad">Remove</button>`:""}</td></tr>`).join("")}</tbody>
+  </table></div></div>`;
+  $("#invgo").onclick=()=>{const e=$("#inv").value.trim();toast(e?"ok":"bad",e?"Invite sent":"Enter an email",e?e+" — seat 5 of 10":"");if(e)$("#inv").value=""};
+ }},
+ settings:{t:"Settings",icon:"gear",render(el){
+  const fld=(id,label,val,hint)=>`<div><label class="label" for="${id}" style="display:block;margin-bottom:5px">${label}</label>
+    <input type="number" id="${id}" class="sel" style="width:110px" value="${val}">
+    <div style="font-size:11.5px;color:var(--ink3);margin-top:4px;max-width:230px">${hint}</div></div>`;
+  el.innerHTML=`<h2 class="pgttl">Settings</h2>
+  <p class="pgsub">Your gate, your rules. Everything here is stored on your company and picked up by the gateway within ~3 seconds — no restarts, no config files.</p>
+  <div class="card"><div class="hd"><h3>Approvals</h3></div><div class="bd" style="display:flex;gap:26px;flex-wrap:wrap">
+    ${fld("s1","Hold timeout (seconds)",300,"How long a held action waits for a human before auto-deny.")}
+    <div><label class="label" style="display:block;margin-bottom:5px">Default trust for new agents</label>
+      <select class="sel"><option>read-only</option><option selected>guarded</option><option>autonomous</option></select>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:4px;max-width:230px">Pre-selected in the connect-agent wizard.</div></div>
+  </div></div>
+  <div class="card mt"><div class="hd"><h3>Risk scoring</h3></div><div class="bd" style="display:flex;gap:26px;flex-wrap:wrap">
+    ${fld("s2","Medium-risk cutoff",35,"Score at which an action counts as medium risk.")}
+    ${fld("s3","High-risk cutoff",70,"Lower = stricter. Default 70.")}
+  </div></div>
+  <div class="card mt"><div class="hd"><h3>Maintenance window</h3></div><div class="bd" style="display:flex;gap:26px;flex-wrap:wrap">
+    ${fld("s4","Starts (UTC hour)",2,"Actions outside the window get +10 risk.")}
+    ${fld("s5","Ends (UTC hour)",5,"Default window 02–05 UTC.")}
+  </div></div>
+  <div class="mt"><button class="btn pri" id="ssave">Save settings</button></div>`;
+  $("#ssave").onclick=()=>toast("ok","Settings saved","the gate picks them up within ~3 seconds");
  }},
 };
 
@@ -819,6 +867,8 @@ const ICONS={
  box:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.8 14 5v6L8 14.2 2 11V5Z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>',
  sliders:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5h8M13 4.5h1M2 11.5h3M8 11.5h6"/><circle cx="11" cy="4.5" r="1.7"/><circle cx="6" cy="11.5" r="1.7"/></svg>',
  doc:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1.5h5.5L13 5v9.5H4Z"/><path d="M9.5 1.5V5H13M6 8h4.5M6 10.5h4.5"/></svg>',
+ users:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.8" cy="5.4" r="2.4"/><path d="M1.6 13.4c.5-2.4 2.2-3.7 4.2-3.7s3.7 1.3 4.2 3.7"/><circle cx="11.6" cy="5.9" r="1.9"/><path d="M11 9.8c1.7.1 3 1.2 3.4 3"/></svg>',
+ gear:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.6v1.9M8 12.5v1.9M1.6 8h1.9M12.5 8h1.9M3.5 3.5l1.3 1.3M11.2 11.2l1.3 1.3M12.5 3.5l-1.3 1.3M4.8 11.2l-1.3 1.3"/></svg>',
 };
 function nav(){
   const p=pending().length;
@@ -833,7 +883,7 @@ function updateBell(){
 function renderAll(){
   const pg=PAGES[state.route]||PAGES.overview;
   $("#pgname").textContent=pg.t;
-  document.title=`GroundControl · ${pg.t}`;
+  document.title=`Ephor · ${pg.t}`;
   pg.render($("#view"));
   updateBell();
   wireView();

@@ -1,4 +1,4 @@
--- GroundControl v0.2 migration — identity & policy layer upgrade.
+-- Ephor v0.2 migration — identity & policy layer upgrade.
 -- Safe to run on top of schema.sql (idempotent). Paste into Supabase SQL Editor → Run.
 
 -- ---------- agents: identity, revocation, autonomy budgets ----------

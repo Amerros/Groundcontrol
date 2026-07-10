@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GroundControl · Tower</title>
+<title>Ephor · Tower</title>
 <!-- LIVE console: connects to YOUR Supabase project (realtime) and decides real
      agent actions held by the gate. Same shell as the demo console (app.html),
      but every number on screen is a real row in your database. -->
@@ -527,8 +527,8 @@ function billingReturn(){
 function renderProjectConfig(err){
   const c=JSON.parse(localStorage.getItem(CFG_KEY)||"{}");
   $("#app").innerHTML=`<div class="setup"><div class="card">
-    <h1>GroundControl</h1>
-    <p>Point the console at your GroundControl backend. Use the Supabase project URL + <b>anon public</b> key (Settings → API). These aren't secrets; on a real deployment they're baked in.</p>
+    <h1>Ephor</h1>
+    <p>Point the console at your Ephor backend. Use the Supabase project URL + <b>anon public</b> key (Settings → API). These aren't secrets; on a real deployment they're baked in.</p>
     <label for="su">Project URL</label><input id="su" placeholder="https://xxxx.supabase.co" value="${esc(c.url||"")}">
     <label for="sk">Anon public key</label><input id="sk" placeholder="eyJhbGciOi…" value="${esc(c.key||"")}">
     ${err?`<div class="err">${esc(err)}</div>`:""}
@@ -546,7 +546,7 @@ function renderAuth(mode,err){
   mode=mode||"login";
   $("#app").innerHTML=`<div class="setup"><div class="card">
     <h1>${mode==="signup"?"Create your company":"Sign in"}</h1>
-    <p>${mode==="signup"?"Your company gets its own isolated environment — agents, policies, and audit log no one else can see. Free 14-day pilot, no card.":"Welcome back to your GroundControl Tower."}</p>
+    <p>${mode==="signup"?"Your company gets its own isolated environment — agents, policies, and audit log no one else can see. Free 14-day pilot, no card.":"Welcome back to your Ephor Tower."}</p>
     ${mode==="signup"?`<label for="ao">Company name</label><input id="ao" placeholder="Acme Inc." autocomplete="organization">`:""}
     <label for="ae">Work email</label><input id="ae" type="email" placeholder="you@company.com" autocomplete="email">
     <label for="ap">Password</label><input id="ap" type="password" placeholder="••••••••" autocomplete="${mode==="signup"?"new-password":"current-password"}">
@@ -662,15 +662,15 @@ function openWizard(){
   const gwConfig=()=>JSON.stringify({agent:{id:w.name,ns:"default"},builtin:{kubectl:{enabled:true,dryRun:true}},upstreams:[...w.systems].map(id=>{const e=catById(id);return{name:e.id,enabled:true,command:e.command,args:e.args,env:e.env}}),riskOverrides:{}},null,2);
   const envTpl=()=>{const c=BAKED.url?BAKED:JSON.parse(localStorage.getItem(CFG_KEY)||"{}");return `SUPABASE_URL=${c.url||"https://YOUR-PROJECT.supabase.co"}\nSUPABASE_SERVICE_KEY=PASTE_YOUR_SERVICE_ROLE_KEY\nGC_AGENT_ID=${w.name}\nGC_ORG_ID=${state.org||"YOUR-ORG-ID"}\nGC_DRY_RUN=1\nGC_HOLD_TIMEOUT_S=300\n`};
   const localSnippet=()=>{
-    const gw="C:\\groundcontrol\\gate\\gateway.js";
-    if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add groundcontrol -e GC_AGENT_ID=${w.name} -- node ${gw}`};
+    const gw="C:\\ephor\\gate\\gateway.js";
+    if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add ephor -e GC_AGENT_ID=${w.name} -- node ${gw}`};
     return{t:w.client==="claude-desktop"?"Add to claude_desktop_config.json:":"Add to .cursor/mcp.json:",
-      c:JSON.stringify({mcpServers:{groundcontrol:{command:"node",args:[gw.replace(/\\/g,"\\\\")],env:{GC_AGENT_ID:w.name}}}},null,2)};
+      c:JSON.stringify({mcpServers:{ephor:{command:"node",args:[gw.replace(/\\/g,"\\\\")],env:{GC_AGENT_ID:w.name}}}},null,2)};
   };
   const remoteSnippet=()=>({t:w.client==="claude-code"?"Run once in any terminal:":"Add to your MCP config:",
     c:w.client==="claude-code"
-      ? `claude mcp add groundcontrol --transport http ${w.host}/mcp --header "Authorization: Bearer ${w.token}"`
-      : JSON.stringify({mcpServers:{groundcontrol:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)});
+      ? `claude mcp add ephor --transport http ${w.host}/mcp --header "Authorization: Bearer ${w.token}"`
+      : JSON.stringify({mcpServers:{ephor:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)});
   const snippets=()=>w.mode==="remote"?remoteSnippet():localSnippet();
 
   function draw(){
@@ -695,7 +695,7 @@ function openWizard(){
       $("#wnext",root).onclick=async()=>{
         w.name=($("#wn",root).value.trim()||w.name).toLowerCase().replace(/[^a-z0-9-_]/g,"-");
         const row={id:w.name,name:w.name,kind:"MCP agent",ns:"default",trust:w.trust,status:"active",org_id:state.org,
-          conn:w.mode==="remote"?"GroundControl (hosted)":"GroundControl gateway"};
+          conn:w.mode==="remote"?"Ephor (hosted)":"Ephor gateway"};
         if(w.mode==="remote"){w.token=rndToken();row.token=w.token;}
         const{error}=await db.from("agents").upsert(row,{onConflict:"id"});
         if(error){toast("bad","Couldn't create agent",error.message);return}
@@ -707,7 +707,7 @@ function openWizard(){
       const extra=w.mode==="remote"
         ?`<label style="margin-top:14px">Your hosted gateway host</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="https://gc.yourcompany.com"><p class="sub" style="margin-top:6px">Run it once: <span class="mono">GC_ORG_ID=${esc(state.org||"…")} npm run hosted</span> in <span class="mono">gate/</span>. The token above is bound to this agent — nothing to install on the agent side.</p>`
         :`<label>Gateway files (pre-filled for the systems you picked)</label><div class="chips"><span class="chipb" id="dlcfg">⬇ gateway.config.json</span><span class="chipb" id="dlenv">⬇ .env template</span></div><p class="sub" style="margin-top:12px">Drop both next to <span class="mono">gateway.js</span>, fill in the tokens for your systems, then start your agent.</p>`;
-      root.innerHTML=`<div class="wiz">${steps}<h3>Point the agent at the gate</h3><p class="sub">${w.mode==="remote"?"The agent connects to your hosted gateway over HTTP — nothing to install.":"The agent's tools now come through GroundControl — no code changes in the agent."}</p>
+      root.innerHTML=`<div class="wiz">${steps}<h3>Point the agent at the gate</h3><p class="sub">${w.mode==="remote"?"The agent connects to your hosted gateway over HTTP — nothing to install.":"The agent's tools now come through Ephor — no code changes in the agent."}</p>
         <div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>
         <div class="codehd"><label>${esc(s.t)}</label><button data-cp="1">Copy</button></div>
         <div class="code">${esc(s.c)}</div>
@@ -1026,8 +1026,8 @@ const PAGES={
     const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
     const csv=[head,...rows.map(a=>[a.ts,a.agent_id,a.server,a.tool,q(a.cmd),a.ns,a.risk,a.risk_score,a.verdict,a.actor,q(a.policy_name),a.latency_ms??""].join(","))].join("\n");
     const b=new Blob([csv],{type:"text/csv"}),u=URL.createObjectURL(b),l=document.createElement("a");
-    l.href=u;l.download="groundcontrol-audit.csv";l.click();URL.revokeObjectURL(u);
-    toast("ok","Export ready","groundcontrol-audit.csv");
+    l.href=u;l.download="ephor-audit.csv";l.click();URL.revokeObjectURL(u);
+    toast("ok","Export ready","ephor-audit.csv");
   };
  }},
  team:{t:"Team",icon:"users",render(el){
@@ -1073,7 +1073,7 @@ const PAGES={
   <p class="pgsub">Isolated runtimes for stateful agents, on the Kubernetes <b>Agent Sandbox</b> API — gVisor isolation, warm pools, scale-to-zero.</p>
   <div class="card"><div class="empty" style="padding:56px 20px"><b>On the roadmap</b>
     Sandbox orchestration is in active development — sandboxed agents will inherit your gate policies automatically, so run and govern stay one object model.<br><br>
-    <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20sandboxes">Tell us what you'd run in it →</a></div></div>`;
+    <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=Ephor%20sandboxes">Tell us what you'd run in it →</a></div></div>`;
  }},
  billing:{t:"Plan & billing",icon:"card",render(el){
   const plan=state.orgRow?.plan||"trial";
@@ -1102,7 +1102,7 @@ const PAGES={
       <div style="font-size:12.5px;color:var(--ink2);margin:6px 0 12px">${label[p][2]}</div>
       <button class="btn sm ${p==="business"?"pri":""}" data-up="${p}">Upgrade to ${label[p][0]}</button>
     </div>`).join("")}
-  </div></div></div>`:`<div class="card mt"><div class="bd" style="font-size:13px;color:var(--ink2)">You're on the top self-serve plan — <a href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20Enterprise" style="color:var(--accent)">talk to us about Enterprise</a>.</div></div>`}
+  </div></div></div>`:`<div class="card mt"><div class="bd" style="font-size:13px;color:var(--ink2)">You're on the top self-serve plan — <a href="mailto:a.merrout2000@gmail.com?subject=Ephor%20Enterprise" style="color:var(--accent)">talk to us about Enterprise</a>.</div></div>`}
   <div class="card mt"><div class="hd"><h3>Gateway binding</h3></div><div class="bd">
     <div style="font-size:12.5px;color:var(--ink2);margin-bottom:8px">Your gateway stamps this org on every action — set it in <span class="mono">gate/.env</span>:</div>
     <div class="arow"><span class="cmd" style="flex:1">GC_ORG_ID=${esc(state.org||"")}</span><button class="btn sm" id="cporg">Copy</button></div>
@@ -1204,7 +1204,7 @@ function renderShell(){
     <aside class="side">
       <a class="brand" href="index.html">
         <span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span>
-        <span><b>GroundControl</b><small>Tower Console</small></span>
+        <span><b>Ephor</b><small>Tower Console</small></span>
       </a>
       <nav class="nav" id="nav"></nav>
       <div class="foot">
@@ -1278,7 +1278,7 @@ function renderAll(){
   if(!state.shell)return;
   const pg=PAGES[state.route]||PAGES.overview;
   const pn=$("#pgname");if(pn)pn.textContent=pg.t;
-  document.title=`GroundControl · ${pg.t}`;
+  document.title=`Ephor · ${pg.t}`;
   pg.render($("#view"));
   updateBell();chrome();wireView();
 }

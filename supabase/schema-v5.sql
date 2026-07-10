@@ -1,4 +1,4 @@
--- GroundControl v0.6 — "ADD TO SLACK".
+-- Ephor v0.6 — "ADD TO SLACK".
 -- Run AFTER schema-v4.sql. Idempotent.
 --
 -- Each org connects its own Slack channel with one click (OAuth via

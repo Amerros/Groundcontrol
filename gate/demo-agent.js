@@ -20,7 +20,7 @@ await client.connect(new StdioClientTransport({
   args: ["server.js"],
   env: { ...process.env, GC_AGENT_ID: "demo-agent" },
 }));
-say("connected to GroundControl gate via MCP");
+say("connected to Ephor gate via MCP");
 
 await call(client, "kubectl version --client", "Sanity check that tooling works.");
 await call(client, "kubectl get pods -A", "Routine health sweep before diagnosis.");

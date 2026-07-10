@@ -1,4 +1,4 @@
-// GroundControl gate core — the shared engine behind both the stdio gateway
+// Ephor gate core — the shared engine behind both the stdio gateway
 // (one agent per process) and the hosted HTTP gateway (many agents, one process).
 // Identity is resolved per connection; everything else — upstream proxying, risk
 // scoring, policy evaluation, the approval wait, and the tamper-evident chain — is
@@ -130,7 +130,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     // Multi-tenant: an agent MUST be provisioned to an org (created in the console).
     // No org → we can't isolate its data, so we refuse. Fail closed.
     if (!agent || !agent.org_id) {
-      return reply(`GroundControl DENIED: agent "${identity.agentId}" is not provisioned. Create it in the GroundControl console (it must belong to a company/org) before connecting.`, true);
+      return reply(`Ephor DENIED: agent "${identity.agentId}" is not provisioned. Create it in the Ephor console (it must belong to a company/org) before connecting.`, true);
     }
     const { policies, controls, org } = await loadShared(agent.org_id);
 
@@ -147,7 +147,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
 
     if (agent.token && agent.token !== identity.presentedToken) {
       await chainAppend(agent.org_id, "denied", null, { agent: agent.id, reason: "identity token mismatch" });
-      return reply(`GroundControl DENIED: identity token mismatch for agent "${agent.id}". This attempt was recorded.`, true);
+      return reply(`Ephor DENIED: identity token mismatch for agent "${agent.id}". This attempt was recorded.`, true);
     }
     db.from("agents").update({ last_seen: new Date().toISOString() }).eq("id", agent.id).then(() => {});
 
@@ -172,14 +172,14 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       decided_at: effect === "hold" ? null : new Date().toISOString(),
     };
     const { data: ins, error } = await db.from("actions").insert(row).select("id").single();
-    if (error) return reply(`GroundControl: flight recorder unavailable (${error.message}) — refusing fail-open execution.`, true);
+    if (error) return reply(`Ephor: flight recorder unavailable (${error.message}) — refusing fail-open execution.`, true);
     const id = ins.id;
     if (!(await chainAppend(agent.org_id, "proposed", id, { agent: agent.id, server: meta.server, tool: meta.tool, cmd: meta.cmd, risk: meta.risk, score: meta.score ?? null, session: identity.sessionId, verdict: row.verdict, policy: v.policyName })))
-      return reply("GroundControl: audit chain unavailable — refusing fail-open execution.", true);
+      return reply("Ephor: audit chain unavailable — refusing fail-open execution.", true);
     log(`${agent.id} → [${meta.server}] ${meta.cmd} → ${effect.toUpperCase()} (${v.policyName})`);
 
     if (effect === "deny")
-      return reply(`GroundControl DENIED by "${v.policyName}".\nThis action is not permitted for agent "${agent.id}". The refusal was recorded in the audit chain. Do not retry; choose a compliant alternative or ask the operator.`, true);
+      return reply(`Ephor DENIED by "${v.policyName}".\nThis action is not permitted for agent "${agent.id}". The refusal was recorded in the audit chain. Do not retry; choose a compliant alternative or ask the operator.`, true);
 
     let verdict = row.verdict;
     if (effect === "hold") {
@@ -191,15 +191,15 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       verdict = await waitForDecision(id, Number(st.hold_timeout_s) > 0 ? Number(st.hold_timeout_s) * 1000 : holdTimeoutMs);
       if (notify) notifier.notifyDecision(notif, verdict, verdict === "expired" ? "timeout" : "human operator", hooks);
       await chainAppend(agent.org_id, "decided", id, { verdict, by: verdict === "expired" ? "timeout" : "human" });
-      if (verdict === "denied") return reply(`GroundControl: a human operator DENIED this action. The decision is recorded. Do not retry; explain your goal to the operator instead.`, true);
-      if (verdict === "expired") return reply(`GroundControl: clearance window expired (auto-deny). The action was NOT executed.`, true);
+      if (verdict === "denied") return reply(`Ephor: a human operator DENIED this action. The decision is recorded. Do not retry; explain your goal to the operator instead.`, true);
+      if (verdict === "expired") return reply(`Ephor: clearance window expired (auto-deny). The action was NOT executed.`, true);
     }
     try {
       const out = await execute();
       const latency = Date.now() - t0;
       await db.from("actions").update({ output: String(out).slice(0, 8000), latency_ms: latency, verdict: verdict === "approved" ? "approved" : "cleared" }).eq("id", id);
       await chainAppend(agent.org_id, "executed", id, { latency_ms: latency, ok: true });
-      return reply((verdict === "approved" ? "GroundControl: APPROVED by human operator — executed.\n" : "") + out);
+      return reply((verdict === "approved" ? "Ephor: APPROVED by human operator — executed.\n" : "") + out);
     } catch (e) {
       await db.from("actions").update({ output: String(e.message).slice(0, 2000), verdict: "error" }).eq("id", id);
       await chainAppend(agent.org_id, "error", id, { error: String(e.message).slice(0, 500) });
@@ -217,18 +217,18 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     const tools = [];
     if (cfg.builtin?.kubectl?.enabled !== false) tools.push({
       name: "kubectl",
-      description: "Run a kubectl command THROUGH the GroundControl gate. Reads usually auto-clear; risky actions may pause for human approval (this call waits) or be denied. Always pass `reason` — the operator sees it in the approval queue.",
+      description: "Run a kubectl command THROUGH the Ephor gate. Reads usually auto-clear; risky actions may pause for human approval (this call waits) or be denied. Always pass `reason` — the operator sees it in the approval queue.",
       inputSchema: { type: "object", properties: { command: { type: "string", description: "Full kubectl command" }, reason: { type: "string", description: "Why you need this — shown to the human operator" } }, required: ["command"] },
     });
-    for (const [exposed, t] of toolIndex) tools.push({ name: exposed, description: `[gated via GroundControl — may pause for human approval] ${t.description}`, inputSchema: addReason(t.inputSchema) });
-    tools.push({ name: "gate_status", description: "This agent's standing with GroundControl: identity, trust, budget, policies, connected systems.", inputSchema: { type: "object", properties: {} } });
+    for (const [exposed, t] of toolIndex) tools.push({ name: exposed, description: `[gated via Ephor — may pause for human approval] ${t.description}`, inputSchema: addReason(t.inputSchema) });
+    tools.push({ name: "gate_status", description: "This agent's standing with Ephor: identity, trust, budget, policies, connected systems.", inputSchema: { type: "object", properties: {} } });
     return tools;
   }
 
   async function callTool(identity, name, args = {}) {
     if (name === "gate_status") {
       const agent = await loadAgent(identity.agentId);
-      if (!agent || !agent.org_id) return reply(JSON.stringify({ agent: identity.agentId, status: "not provisioned", note: "create this agent in the GroundControl console first" }, null, 2));
+      if (!agent || !agent.org_id) return reply(JSON.stringify({ agent: identity.agentId, status: "not provisioned", note: "create this agent in the Ephor console first" }, null, 2));
       const { policies, controls } = await loadShared(agent.org_id);
       return reply(JSON.stringify({
         agent: agent.id, org: agent.org_id, trust: agent.trust ?? "guarded", status: agent.status ?? "active",
@@ -239,9 +239,9 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     if (name === "kubectl") {
       let argv = tokenize(String(args.command ?? "").trim());
       if (argv[0] === "kubectl") argv = argv.slice(1);
-      if (!argv.length) return reply("GroundControl: empty command.", true);
+      if (!argv.length) return reply("Ephor: empty command.", true);
       const bad = argv.find((a) => FORBIDDEN.some((f) => a === f || a.startsWith(f + "=")));
-      if (bad) return reply(`GroundControl DENIED: flag ${bad} is not allowed through the gate.`, true);
+      if (bad) return reply(`Ephor DENIED: flag ${bad} is not allowed through the gate.`, true);
       const { verb, ns } = classifyKubectl(argv);
       const sc = scoreKubectl(verb, ns, READS);
       return gated(identity, { server: "kubernetes", tool: "kubectl", cmd: "kubectl " + argv.join(" "), verb, ns, risk: sc.level, score: sc.score, factors: sc.factors }, args, async () => runKubectl(argv));
@@ -258,14 +258,14 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
 
   // Build a fresh MCP Server bound to one agent identity (used per stdio process or per HTTP session).
   function buildServer(identity) {
-    const server = new Server({ name: "groundcontrol-gateway", version: "0.3.0" }, { capabilities: { tools: {} } });
+    const server = new Server({ name: "ephor-gateway", version: "0.3.0" }, { capabilities: { tools: {} } });
     server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolDefs() }));
     server.setRequestHandler(CallToolRequestSchema, async (req) => callTool(identity, req.params.name, req.params.arguments ?? {}));
     return server;
   }
 
   async function ensureAgent(id, ns, extra = {}) {
-    await db.from("agents").upsert({ id, name: id, kind: "MCP agent", conn: "GroundControl gateway", ns, ...extra }, { onConflict: "id", ignoreDuplicates: true });
+    await db.from("agents").upsert({ id, name: id, kind: "MCP agent", conn: "Ephor gateway", ns, ...extra }, { onConflict: "id", ignoreDuplicates: true });
   }
 
   return { connectUpstreams, buildServer, ensureAgent, agentByToken, connectedSystems, toolDefs, callTool, gated, upstreams, toolIndex };

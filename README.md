@@ -1,4 +1,4 @@
-# GroundControl
+# Ephor
 
 **The identity and policy layer for AI agents.** Point any MCP agent at the gateway and every action it takes — on Kubernetes, GitHub, AWS, databases, Slack, Stripe, anything with an MCP server — is risk-scored, policy-checked, human-approved when it matters, and recorded in a tamper-evident audit chain.
 
@@ -25,7 +25,7 @@ Two parts live here:
 
 ## Multi-tenancy & auth (v0.4)
 
-GroundControl is a real multi-tenant SaaS: each **company (org)** is isolated by Postgres row-level security. A logged-in user only ever sees their own org's agents, actions, policies, and audit chain — enforced in the database, not the app. `gate/test-tenancy.js` is the security proof: it stands up two companies and asserts neither can read or write the other's data (and that anonymous callers see nothing).
+Ephor is a real multi-tenant SaaS: each **company (org)** is isolated by Postgres row-level security. A logged-in user only ever sees their own org's agents, actions, policies, and audit chain — enforced in the database, not the app. `gate/test-tenancy.js` is the security proof: it stands up two companies and asserts neither can read or write the other's data (and that anonymous callers see nothing).
 
 - **Console** uses the anon key + a user's login JWT; RLS scopes every query to `is_member(org_id)`.
 - **Gateway** uses the service_role key (trusted infra) — bypasses RLS but stamps the correct `org_id`, taken from the agent, on every write. The audit chain is **per-org**.
@@ -59,9 +59,9 @@ Vercel env vars: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `S
 5. Bind a gateway to your org: set `GC_ORG_ID=<your org id>` (shown in the wizard's `.env` download) in `gate/.env`.
 6. Verify isolation any time: `node gate/test-tenancy.js` → expect "TENANT ISOLATION HOLDS".
 
-**Local agent (stdio):** the wizard's snippet is `claude mcp add groundcontrol -e GC_AGENT_ID=<name> -- node <path>/gate/gateway.js`.
+**Local agent (stdio):** the wizard's snippet is `claude mcp add ephor -e GC_AGENT_ID=<name> -- node <path>/gate/gateway.js`.
 
-**Remote agents (hosted):** run `GC_ADMIN_KEY=<secret> npm run hosted` in `gate/` (defaults to port 8760). The wizard's remote mode provisions a token via `POST /connect` and hands you `claude mcp add groundcontrol --transport http http://host:8760/mcp --header "Authorization: Bearer <token>"`. One gateway serves many agents; each token is its own identity with its own trust/budget/revocation.
+**Remote agents (hosted):** run `GC_ADMIN_KEY=<secret> npm run hosted` in `gate/` (defaults to port 8760). The wizard's remote mode provisions a token via `POST /connect` and hands you `claude mcp add ephor --transport http http://host:8760/mcp --header "Authorization: Bearer <token>"`. One gateway serves many agents; each token is its own identity with its own trust/budget/revocation.
 
 **Real cluster (optional):** install Docker Desktop + `kind create cluster`, set `GC_DRY_RUN=0`. kubectl runs with `shell:false`, blocks kubeconfig/token/impersonation flag overrides, and the gate fails **closed** if the audit chain is unreachable.
 

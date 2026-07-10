@@ -1,8 +1,8 @@
 {
-  "name": "groundcontrol",
+  "name": "ephor",
   "version": "0.5.0",
   "private": true,
-  "description": "GroundControl — identity & policy layer for AI agents. Static site + console at the root, serverless endpoints in api/, the gateway itself in gate/ (runs as its own long-lived process, not on Vercel).",
+  "description": "Ephor — identity & policy layer for AI agents. Static site + console at the root, serverless endpoints in api/, the gateway itself in gate/ (runs as its own long-lived process, not on Vercel).",
   "type": "module",
   "dependencies": {
     "@supabase/supabase-js": "2.45.4",

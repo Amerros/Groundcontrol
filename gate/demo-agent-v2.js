@@ -11,7 +11,7 @@ await client.connect(new StdioClientTransport({
   command: process.execPath, args: ["gateway.js"],
   env: { ...process.env, GC_AGENT_ID: "demo-agent" },
 }));
-say("connected through the GroundControl gateway");
+say("connected through the Ephor gateway");
 
 async function call(name, args) {
   say(`→ ${name} ${JSON.stringify(args)}`);

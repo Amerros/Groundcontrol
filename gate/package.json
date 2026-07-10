@@ -1,7 +1,7 @@
 {
-  "name": "groundcontrol-gate",
+  "name": "ephor-gate",
   "version": "0.3.0",
-  "description": "GroundControl gate — identity & policy layer for AI agents. MCP gateway (stdio + hosted HTTP) with risk scoring, human approvals, and a tamper-evident audit chain.",
+  "description": "Ephor gate — identity & policy layer for AI agents. MCP gateway (stdio + hosted HTTP) with risk scoring, human approvals, and a tamper-evident audit chain.",
   "type": "module",
   "main": "gateway.js",
   "scripts": {

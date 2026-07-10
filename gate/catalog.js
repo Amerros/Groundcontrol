@@ -1,4 +1,4 @@
-// Integration catalog — the systems GroundControl can gate out of the box.
+// Integration catalog — the systems Ephor can gate out of the box.
 // Each entry knows how to launch the upstream MCP server and how to score its
 // riskiest tools, so the gate is smart on first contact instead of guessing.
 //

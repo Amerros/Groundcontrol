@@ -33,7 +33,7 @@ const by = (arr, k) => arr.reduce((m, x) => (m[x[k] ?? "—"] = (m[x[k] ?? "—"
 const human = actions.filter((a) => a.actor === "human").length;
 const lat = actions.filter((a) => a.latency_ms).map((a) => a.latency_ms);
 
-const md = `# GroundControl compliance report
+const md = `# Ephor compliance report
 Generated ${new Date().toISOString()} — audit chain **intact** across ${byOrg.size} org(s), ${total} events total.
 
 | | |
