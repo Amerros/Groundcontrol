@@ -51,6 +51,7 @@ app.use((_req, res, next) => { // permissive CORS so a browser console can call 
   next();
 });
 
+app.get("/", (_req, res) => res.json({ service: "Ephor gate", docs: "https://ephor.dev", connect: "POST /mcp with 'Authorization: Bearer <agent token>' — get a token from your Tower console (+ Connect agent)" }));
 app.get("/healthz", (_req, res) => res.json({ ok: true, systems: core.connectedSystems(), sessions: Object.keys(transports).length }));
 
 // Admin: provision an agent and its connection token (returns the token once).

@@ -745,7 +745,7 @@ function dl(name,text){const b=new Blob([text],{type:"text/plain"});const u=URL.
 const rndToken=()=>{const b=new Uint8Array(24);crypto.getRandomValues(b);return"gck_"+[...b].map(x=>x.toString(16).padStart(2,"0")).join("")};
 // Your hosted gateway URL — set this once it's deployed (e.g. Railway) and every
 // customer's wizard pre-fills it. Empty → the wizard asks for a host.
-const GATE_HOST="";
+const GATE_HOST="https://groundcontrol-production-35cf.up.railway.app";
 function openWizard(){
   const w={step:1,name:"my-agent-"+Math.floor(Math.random()*900+100),trust:state.orgRow?.settings?.default_trust||"guarded",mode:"remote",systems:new Set(["github"]),client:"claude-code",token:null,host:localStorage.getItem("gc-host")||GATE_HOST||"",openedAt:new Date().toISOString()};
   const root=document.createElement("div");root.className="ovl";document.body.appendChild(root);
