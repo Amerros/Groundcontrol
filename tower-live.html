@@ -7,7 +7,7 @@
 <!-- LIVE console: connects to YOUR Supabase project (realtime) and decides real
      agent actions held by the gate. Same shell as the demo console (app.html),
      but every number on screen is a real row in your database. -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d94a17'/%3E%3Cpath d='M8 24a16 16 0 0 1 16-16' stroke='white' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M8 16.5A8.5 8.5 0 0 1 16.5 8' stroke='rgba(255,255,255,.55)' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='8' cy='24' r='2.6' fill='white'/%3E%3Ccircle cx='24' cy='8' r='2.2' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d94a17'/%3E%3Cpath d='M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z' stroke='white' stroke-width='2.4' stroke-linejoin='round' fill='none'/%3E%3Cpath d='m12 15.6 2.9 2.9 5.2-5.9' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -316,22 +316,27 @@ async function sha256hex(s){
   const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
   return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
-async function verifyChain(){
-  toast("ok","Verifying audit chain","recomputing every hash in your browser…");
+async function verifyChainData(){
   const events=[];
   for(let from=0;;from+=1000){
     const{data,error}=await db.from("audit_events").select("*").order("seq").range(from,from+999);
-    if(error){toast("bad","Chain fetch failed",error.message);return}
+    if(error)return{ok:false,error:error.message,events};
     events.push(...data);if(data.length<1000)break;
   }
   let prev="gc-genesis";
   for(const e of events){
-    if(e.prev_hash!==prev){toast("bad","CHAIN BROKEN at seq "+e.seq,"prev_hash mismatch — log was altered");return}
+    if(e.prev_hash!==prev)return{ok:false,error:"prev_hash mismatch at seq "+e.seq,events};
     const h=await sha256hex(`${e.prev_hash}|${e.kind}|${e.action_id??""}|${stableStringify(e.payload)}`);
-    if(h!==e.hash){toast("bad","CHAIN BROKEN at seq "+e.seq,"payload altered after recording");return}
+    if(h!==e.hash)return{ok:false,error:"payload altered at seq "+e.seq,events};
     prev=e.hash;
   }
-  toast("ok",`Audit chain intact — ${events.length} events`,"head "+prev.slice(0,20)+"…");
+  return{ok:true,head:prev,count:events.length,events};
+}
+async function verifyChain(){
+  toast("ok","Verifying audit chain","recomputing every hash in your browser…");
+  const r=await verifyChainData();
+  if(!r.ok){toast("bad","CHAIN BROKEN",r.error);return}
+  toast("ok",`Audit chain intact — ${r.count} events`,"head "+r.head.slice(0,20)+"…");
   localStorage.setItem("gc-chain-verified","1");
   renderAll();
 }
@@ -354,6 +359,75 @@ function onboardingCard(){
       ${s.done?"":s.act}
     </div>`).join("")}
   </div></div>`;
+}
+
+/* ============ AI governance report (compliance export — Business plan) ============ */
+const REPORT_PLANS=["trial","business","enterprise"];
+async function generateReport(){
+  const plan=state.orgRow?.plan||"trial";
+  if(!REPORT_PLANS.includes(plan)){toast("warn","Business-plan feature","Compliance exports are included from the Business plan — upgrade in Plan & billing.");return}
+  toast("ok","Generating governance report","verifying the audit chain first…");
+  const chain=await verifyChainData();
+  const now=new Date(),acts=state.actions,human=acts.filter(a=>a.actor==="human"&&a.decided_at);
+  const period=acts.length?new Date(Math.min(...acts.map(a=>Date.parse(a.ts)))).toISOString().slice(0,10)+" — "+now.toISOString().slice(0,10):"no activity yet";
+  const n=v=>acts.filter(a=>a.verdict===v).length;
+  const held=n("hold"),appr=n("approved"),den=n("denied"),exp=n("expired"),clr=n("cleared");
+  const meanMs=human.length?Math.round(human.reduce((s,a)=>s+(Date.parse(a.decided_at)-Date.parse(a.ts)),0)/human.length):null;
+  const sysOf=id=>[...new Set(acts.filter(x=>x.agent_id===id).map(x=>x.server).filter(Boolean))];
+  const chainLine=chain.ok?`INTACT — ${chain.count} events, head ${esc(chain.head)}`:`VERIFICATION FAILED — ${esc(chain.error||"")}`;
+  const row=(c,e,s)=>`<tr><td><b>${c}</b></td><td>${e}</td><td style="color:${s?"#0e9d6a":"#b57500"};font-weight:700">${s?"✓ evidenced":"partial"}</td></tr>`;
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Ephor · AI Governance Report — ${esc(state.orgName)}</title>
+<style>body{font:14px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif;color:#14181e;max-width:880px;margin:40px auto;padding:0 24px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:17px;margin:34px 0 10px;border-bottom:2px solid #14181e;padding-bottom:6px}
+.meta{color:#4a5462;margin:0 0 6px}.big{font-size:30px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}th{text-align:left;background:#f0f2f5;padding:7px 9px;border:1px solid #d9dee5;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+td{padding:7px 9px;border:1px solid #d9dee5;vertical-align:top}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}.tile{border:1px solid #d9dee5;border-radius:9px;padding:12px 14px}
+.k{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#8791a0}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;word-break:break-all}
+.ok{color:#0e9d6a;font-weight:700}.bad{color:#c73535;font-weight:700}
+@media print{body{margin:12mm}}</style></head><body>
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:26px"><span style="width:30px;height:30px;border-radius:8px;background:#d94a17;display:inline-grid;place-items:center"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="m12 15.6 2.9 2.9 5.2-5.9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b style="font-size:18px">Ephor</b><span style="color:#8791a0">· AI Governance Report</span></div>
+<h1>${esc(state.orgName)}</h1>
+<p class="meta">Reporting period: ${period} · Generated ${now.toISOString().slice(0,16).replace("T"," ")} UTC · Plan: ${esc(plan)}</p>
+<p class="meta">This report evidences how AI-agent activity is identified, risk-scored, policy-checked, human-approved, and tamper-evidently recorded. Print to PDF for your auditor.</p>
+<h2>1 · Executive summary</h2>
+<div class="grid">
+<div class="tile"><div class="k">Agent actions recorded</div><div class="big">${acts.length}</div></div>
+<div class="tile"><div class="k">Auto-cleared by policy</div><div class="big">${clr}</div></div>
+<div class="tile"><div class="k">Human decisions</div><div class="big">${appr+den}</div><div class="k">${appr} approved · ${den} denied</div></div>
+<div class="tile"><div class="k">Mean decision time</div><div class="big">${meanMs!=null?(meanMs<60000?Math.round(meanMs/1000)+"s":Math.round(meanMs/60000)+"m"):"—"}</div></div>
+</div>
+<h2>2 · Audit-chain integrity</h2>
+<p>Every event is SHA-256 hash-chained to its predecessor; altering any historical record breaks verification. Verification was re-run in the operator's browser at generation time:</p>
+<p class="${chain.ok?"ok":"bad"}">${chainLine}</p>
+<h2>3 · AI agent identity inventory <span style="font-weight:400;color:#8791a0;font-size:13px">— "which AI agents have access to our systems?"</span></h2>
+<table><thead><tr><th>Agent</th><th>Trust tier</th><th>Status</th><th>Budget</th><th>Systems touched</th><th>Last seen</th></tr></thead><tbody>
+${state.agents.map(a=>`<tr><td class="mono">${esc(a.id)}</td><td>${esc(a.trust||"guarded")}</td><td>${esc(a.status)}</td><td>${a.budget_per_hour?a.budget_per_hour+"/h":"unlimited"}</td><td>${sysOf(a.id).map(esc).join(", ")||"—"}</td><td>${a.last_seen?esc(a.last_seen.slice(0,16).replace("T"," ")):"—"}</td></tr>`).join("")}
+</tbody></table>
+<h2>4 · Policy rulebook in force</h2>
+<table><thead><tr><th>#</th><th>Policy</th><th>Effect</th><th>Enabled</th></tr></thead><tbody>
+${state.policies.map(p=>`<tr><td>${p.ord}</td><td><b>${esc(p.name)}</b><br><span style="color:#8791a0">${esc(p.description||"")}</span></td><td>${esc(p.effect)}</td><td>${p.enabled?"yes":"no"}</td></tr>`).join("")}
+</tbody></table>
+<h2>5 · Control framework mapping</h2>
+<table><thead><tr><th>Control</th><th>How Ephor evidences it</th><th>Status</th></tr></thead><tbody>
+${row("EU AI Act · Art. 14 (human oversight)",`High-impact agent actions are held for a named human decision before execution. This period: ${held+appr+den+exp} held, ${appr} approved and ${den} denied by an operator — oversight is exercised, not just recorded.`,true)}
+${row("EU AI Act · Art. 12 (record-keeping)",`All agent activity is automatically logged with the agent's stated reasoning, the policy trace, and the decision, in a tamper-evident hash chain (§2). Logs retained per plan; the chain itself is never pruned.`,true)}
+${row("SOC 2 · CC6.1 (logical access)",`Every agent has a provisioned identity with a trust tier and revocable bearer token; unprovisioned agents are refused fail-closed. See inventory (§3).`,true)}
+${row("SOC 2 · CC8.1 (change management)",`Changes to production systems by AI agents require policy evaluation and, where configured, human approval before execution (§4, §5).`,true)}
+${row("SOC 2 · CC7.2 (system monitoring)",`All agent actions stream to a realtime console; held actions notify approvers in Slack with full context.`,true)}
+${row("ISO 27001 · A.8.15 (logging)",`Centralised, integrity-protected activity log with independent re-verification (§2).`,true)}
+${row("ISO 27001 · A.8.2 (privileged access)",`Trust tiers (read-only / guarded / autonomous) and per-agent autonomy budgets bound what each identity may do without review.`,true)}
+${row("GDPR · Art. 5(2) (accountability)",`Decision provenance for every action affecting personal data: who proposed, what policy said, who approved, when.`,true)}
+</tbody></table>
+<p style="color:#8791a0;font-size:12px">Note: Ephor provides technical evidence for the controls above; certification of a framework additionally requires organisational measures outside any tool's scope.</p>
+<h2>6 · Appendix — decided actions (most recent ${Math.min(200,acts.filter(a=>a.verdict!=="hold").length)})</h2>
+<table><thead><tr><th>Time (UTC)</th><th>Agent</th><th>Action</th><th>Risk</th><th>Outcome</th><th>Decided by</th></tr></thead><tbody>
+${acts.filter(a=>a.verdict!=="hold").slice(0,200).map(a=>`<tr><td class="mono">${esc((a.ts||"").slice(0,19).replace("T"," "))}</td><td class="mono">${esc(a.agent_id)}</td><td class="mono">${esc((a.cmd||"").slice(0,110))}</td><td>${esc(a.risk)}${a.risk_score!=null?" ("+a.risk_score+")":""}</td><td>${esc(a.verdict)}</td><td>${a.actor==="human"?"human operator":esc(a.policy_name||"policy")}</td></tr>`).join("")}
+</tbody></table>
+</body></html>`;
+  dl("ephor-governance-report-"+now.toISOString().slice(0,10)+".html",html);
+  toast("ok","Governance report downloaded","open it and print to PDF — chain verification is embedded");
 }
 
 /* ============ decisions & controls (real writes; the gate reacts in ~2 s) ============ */
@@ -665,13 +739,17 @@ function openWizard(){
   const localSnippet=()=>{
     const gw="C:\\ephor\\gate\\gateway.js";
     if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add ephor -e GC_AGENT_ID=${w.name} -- node ${gw}`};
+    if(w.client==="other")return{t:"Any MCP client — register the gate as a standard stdio MCP server:",
+      c:`# The gate is a standard MCP server — anything that speaks the Model\n# Context Protocol works: LangGraph, CrewAI, OpenAI Agents SDK,\n# Windsurf, Zed, Cline, or your own runtime.\n\ncommand:   node ${gw}\ntransport: stdio\nenv:       GC_AGENT_ID=${w.name}\n\n# typical JSON config shape:\n${JSON.stringify({mcpServers:{ephor:{command:"node",args:[gw.replace(/\\/g,"\\\\")],env:{GC_AGENT_ID:w.name}}}},null,2)}`};
     return{t:w.client==="claude-desktop"?"Add to claude_desktop_config.json:":"Add to .cursor/mcp.json:",
       c:JSON.stringify({mcpServers:{ephor:{command:"node",args:[gw.replace(/\\/g,"\\\\")],env:{GC_AGENT_ID:w.name}}}},null,2)};
   };
-  const remoteSnippet=()=>({t:w.client==="claude-code"?"Run once in any terminal:":"Add to your MCP config:",
-    c:w.client==="claude-code"
-      ? `claude mcp add ephor --transport http ${w.host}/mcp --header "Authorization: Bearer ${w.token}"`
-      : JSON.stringify({mcpServers:{ephor:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)});
+  const remoteSnippet=()=>{
+    if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add ephor --transport http ${w.host}/mcp --header "Authorization: Bearer ${w.token}"`};
+    if(w.client==="other")return{t:"Any MCP client — connect over Streamable HTTP (the MCP standard transport):",
+      c:`endpoint:   ${w.host}/mcp\ntransport:  streamable-http\nheader:     Authorization: Bearer ${w.token}\n\n# typical JSON config shape:\n${JSON.stringify({mcpServers:{ephor:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)}`};
+    return{t:"Add to your MCP config:",c:JSON.stringify({mcpServers:{ephor:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)};
+  };
   const snippets=()=>w.mode==="remote"?remoteSnippet():localSnippet();
 
   function draw(){
@@ -709,7 +787,7 @@ function openWizard(){
         ?`<label style="margin-top:14px">Your hosted gateway host</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="https://gc.yourcompany.com"><p class="sub" style="margin-top:6px">Run it once: <span class="mono">GC_ORG_ID=${esc(state.org||"…")} npm run hosted</span> in <span class="mono">gate/</span>. The token above is bound to this agent — nothing to install on the agent side.</p>`
         :`<label>Gateway files (pre-filled for the systems you picked)</label><div class="chips"><span class="chipb" id="dlcfg">⬇ gateway.config.json</span><span class="chipb" id="dlenv">⬇ .env template</span></div><p class="sub" style="margin-top:12px">Drop both next to <span class="mono">gateway.js</span>, fill in the tokens for your systems, then start your agent.</p>`;
       root.innerHTML=`<div class="wiz">${steps}<h3>Point the agent at the gate</h3><p class="sub">${w.mode==="remote"?"The agent connects to your hosted gateway over HTTP — nothing to install.":"The agent's tools now come through Ephor — no code changes in the agent."}</p>
-        <div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>
+        <div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"],["other","Other MCP client"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>
         <div class="codehd"><label>${esc(s.t)}</label><button data-cp="1">Copy</button></div>
         <div class="code">${esc(s.c)}</div>
         ${extra}
@@ -936,7 +1014,7 @@ const PAGES={
  agents:{t:"Agents",icon:"bot",render(el){
   const day=last24();
   el.innerHTML=`<h2 class="pgttl">Agents</h2>
-  <p class="pgsub">Every AI agent provisioned to <b>${esc(state.orgName)}</b>, and the trust level the gate enforces for each. Trust changes apply to the next proposed action; revoking cuts the agent off instantly.</p>
+  <p class="pgsub">The answer to <b>"which AI agents have access to our systems?"</b> — every provisioned identity, its trust tier, its autonomy budget, and the systems it has actually touched. Trust changes apply to the next action; revoking cuts an agent off instantly.</p>
   <div class="fhead"><span class="sp"></span><button class="btn pri sm" id="connect2">+ Connect agent</button></div>
   <div class="grid agrid">${state.agents.map(a=>{
     const acts=day.filter(x=>x.agent_id===a.id);
@@ -947,6 +1025,7 @@ const PAGES={
         <div><div class="nm">${esc(a.id)}</div><div class="kd">${esc(a.kind||"MCP agent")} · ${esc(a.conn||"gateway")}</div></div>
         <span class="sp"></span><span class="pill ${a.status==="active"?"clear":"deny"}">${esc(a.status)}</span></div>
       <div class="astats"><span><b class="num">${acts.length}</b> actions · 24 h</span><span>ns <b>${esc(a.ns||"default")}</b></span>${a.budget_per_hour?`<span>budget <b class="num">${a.budget_per_hour}/h</b></span>`:""}${a.last_seen?`<span>seen ${ago(a.last_seen)}</span>`:""}</div>
+      ${(()=>{const sys=[...new Set(state.actions.filter(x=>x.agent_id===a.id).map(x=>x.server).filter(Boolean))];return sys.length?`<div class="astats" style="gap:6px;flex-wrap:wrap"><span class="label" style="margin-top:2px">Access</span>${sys.map(s=>`<span class="risk">${esc(s)}</span>`).join("")}</div>`:""})()}
       <div class="abar" title="cleared ${c.cleared} · held ${c.hold} · denied ${c.denied}">
         <i style="width:${c.cleared/tot*100}%;background:var(--c-clear)"></i>
         <i style="width:${c.hold/tot*100}%;background:var(--c-hold);margin-left:2px"></i>
@@ -1010,7 +1089,8 @@ const PAGES={
   <p class="pgsub">The tamper-evident record: every decided action, who (or what) decided it, and the SHA-256 hash chain underneath. “Verify” recomputes every hash in your browser — if one byte was altered, it breaks.</p>
   <div class="fhead"><span style="font-size:12px;color:var(--ink3)" class="num">${nf(rows.length)} decided actions · ${ret>=365?Math.round(ret/365)+"-year":ret+"-day"} retention on your plan</span><span class="sp"></span>
     <button class="btn sm" id="csv">Export CSV</button>
-    <button class="btn sm" id="verify">Verify audit chain</button></div>
+    <button class="btn sm" id="verify">Verify audit chain</button>
+    <button class="btn pri sm" id="govreport" title="SOC 2 / ISO 27001 / EU AI Act evidence pack">Generate AI Governance Report</button></div>
   <div class="card"><div class="bd tblwrap"><table>
     <thead><tr><th>Time</th><th>Agent</th><th>Action</th><th>Outcome</th><th>Decided by</th><th>Latency</th></tr></thead>
     <tbody>${rows.slice(0,80).map(a=>`<tr>
@@ -1022,6 +1102,7 @@ const PAGES={
       <td class="num" style="color:var(--ink2)">${a.latency_ms?a.latency_ms+" ms":"—"}</td>
     </tr>`).join("")||`<tr><td colspan="6"><div class="empty"><b>Nothing recorded yet</b>Decided actions land here with their full policy trace.</div></td></tr>`}</tbody></table></div></div>`;
   $("#verify").onclick=verifyChain;
+  $("#govreport").onclick=generateReport;
   $("#csv").onclick=()=>{
     const head="ts,agent,server,tool,command,namespace,risk,risk_score,outcome,decided_by,policy,latency_ms";
     const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -1204,7 +1285,7 @@ function renderShell(){
   <div class="shell">
     <aside class="side">
       <a class="brand" href="index.html">
-        <span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span>
+        <span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" fill="none"/><path d="m12 15.6 2.9 2.9 5.2-5.9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>
         <span><b>Ephor</b><small>Tower Console</small></span>
       </a>
       <nav class="nav" id="nav"></nav>

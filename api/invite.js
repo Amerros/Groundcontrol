@@ -13,6 +13,7 @@
 //   https://<your-app>.vercel.app/tower-live.html  to Redirect URLs.
 
 import { createClient } from "@supabase/supabase-js";
+import { sendEmail, emailShell } from "./_email.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -59,19 +60,26 @@ export async function POST(request) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "enter a valid email address" }, 400);
 
   // seat check (friendly version of the DB trigger)
-  const { data: org } = await db.from("orgs").select("plan").eq("id", mem.org_id).single();
+  const { data: org } = await db.from("orgs").select("plan, name").eq("id", mem.org_id).single();
   const lim = SEATS[org?.plan ?? "trial"];
   const { count } = await db.from("memberships").select("user_id", { count: "exact", head: true }).eq("org_id", mem.org_id);
   if (lim != null && (count ?? 0) >= lim)
     return json({ error: `Seat limit reached — the ${org.plan} plan includes ${lim} seats. Upgrade to invite more teammates.` }, 403);
 
   const origin = new URL(request.url).origin;
-  let invitee = null, sent = false;
-  const { data: inv, error: invErr } = await db.auth.admin.inviteUserByEmail(email, { redirectTo: `${origin}/tower-live.html` });
-  if (!invErr && inv?.user) { invitee = inv.user; sent = true; }
+  const redirectTo = `${origin}/tower-live.html`;
+
+  // Create/find the invitee and get an action link. generateLink does NOT send
+  // mail — we deliver it ourselves via Resend, which actually arrives.
+  let invitee = null, link = null, isNew = true;
+  const { data: gen, error: genErr } = await db.auth.admin.generateLink({ type: "invite", email, options: { redirectTo } });
+  if (!genErr && gen?.user) { invitee = gen.user; link = gen.properties?.action_link ?? null; }
   else {
-    invitee = await findUserByEmail(db, email); // already registered → add directly
-    if (!invitee) return json({ error: `couldn't invite ${email}: ${invErr?.message || "unknown error"}` }, 500);
+    isNew = false; // already registered → add directly, email them a sign-in link
+    invitee = await findUserByEmail(db, email);
+    if (!invitee) return json({ error: `couldn't invite ${email}: ${genErr?.message || "unknown error"}` }, 500);
+    const { data: ml } = await db.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo } });
+    link = ml?.properties?.action_link ?? redirectTo;
   }
 
   const { error: memErr } = await db.from("memberships").insert({ org_id: mem.org_id, user_id: invitee.id, role, email, invited_by: user.id });
@@ -79,7 +87,23 @@ export async function POST(request) {
     if (/duplicate|unique/i.test(memErr.message)) return json({ error: `${email} is already a member of this company` }, 409);
     return json({ error: memErr.message }, memErr.message.includes("Seat limit") ? 403 : 500);
   }
-  return json({ ok: true, email, role, emailed: sent, note: sent ? "invite email sent — they set a password and land in your Tower" : "existing account added — they can sign in right away" });
+
+  const mail = await sendEmail({
+    to: email, replyTo: user.email,
+    subject: `${user.email} invited you to ${org.name} on Ephor`,
+    html: emailShell({
+      title: `Join ${org.name} on Ephor`,
+      intro: `<b>${user.email}</b> invited you to <b>${org.name}</b>'s Tower as <b>${role}</b>.<br><br>Ephor is the control layer for the company's AI agents — every risky action an agent proposes waits for a human decision, and you're now one of the humans.${isNew ? "<br><br>Click below, choose a password, and you'll land straight in the Tower." : "<br><br>Click below to jump into the Tower with your existing account."}`,
+      ctaText: isNew ? "Accept invite →" : "Open the Tower →",
+      ctaUrl: link,
+    }),
+  });
+  // Belt-and-braces: if Resend isn't configured, fall back to Supabase's mailer for new users.
+  if (!mail.sent && isNew) await db.auth.admin.inviteUserByEmail(email, { redirectTo }).catch(() => {});
+
+  return json({ ok: true, email, role, emailed: mail.sent,
+    note: mail.sent ? "invite email sent — they set a password and land in your Tower"
+        : `member added, but email delivery is not configured (${mail.reason}) — set RESEND_API_KEY + EMAIL_FROM in Vercel` });
 }
 
 export async function DELETE(request) {

@@ -7,6 +7,13 @@
 
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
+import { sendEmail, emailShell } from "./_email.js";
+
+const PLAN_BLURB = {
+  starter: "3 agents · 2 seats · 30-day retention",
+  team: "10 agents · 10 seats · 90-day retention · Slack approvals · policy templates",
+  business: "unlimited agents & seats · 1-year retention · compliance exports",
+};
 
 export async function POST(request) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -24,7 +31,24 @@ export async function POST(request) {
   switch (event.type) {
     case "checkout.session.completed": {
       const { org_id, plan } = o.metadata ?? {};
-      if (org_id && plan) await db.from("orgs").update({ plan, plan_status: "active", stripe_subscription_id: typeof o.subscription === "string" ? o.subscription : o.subscription?.id ?? null }).eq("id", org_id);
+      if (org_id && plan) {
+        await db.from("orgs").update({ plan, plan_status: "active", stripe_subscription_id: typeof o.subscription === "string" ? o.subscription : o.subscription?.id ?? null }).eq("id", org_id);
+        // Welcome email to the buyer — a paying customer should never hear silence.
+        const buyer = o.customer_details?.email;
+        if (buyer) {
+          const nice = plan[0].toUpperCase() + plan.slice(1);
+          await sendEmail({
+            to: buyer,
+            subject: `Welcome to Ephor ${nice} 🎉`,
+            html: emailShell({
+              title: `You're on the ${nice} plan`,
+              intro: `Thanks for upgrading — your new limits are live <b>right now</b>:<br><br><b>${PLAN_BLURB[plan] ?? plan}</b><br><br>Everything your agents do keeps flowing through the gate: risk-scored, policy-checked, human-approved when it matters, and recorded in your tamper-evident audit chain.<br><br>Hit reply if anything is unclear — a human reads this inbox.`,
+              ctaText: "Open your Tower →",
+              ctaUrl: "https://ephor.dev/tower-live.html",
+            }),
+          }).catch(() => {});
+        }
+      }
       break;
     }
     case "customer.subscription.updated": {

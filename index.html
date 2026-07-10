@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Ephor — the identity and policy layer for AI agents. Control every agent action before it touches production: policy gate, approval queue, tamper-evident audit.">
-<link rel="canonical" href="https://www.ephor.dev/">
+<link rel="canonical" href="https://ephor.dev/">
 <meta name="theme-color" content="#0e1116">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ephor">
-<meta property="og:url" content="https://www.ephor.dev/">
+<meta property="og:url" content="https://ephor.dev/">
 <meta property="og:title" content="Ephor — control every AI agent before it touches production">
 <meta property="og:description" content="Risk-scored actions, one-click human approvals in Slack, and a tamper-evident audit chain. Your credentials never leave your infrastructure.">
-<meta property="og:image" content="https://www.ephor.dev/og.png">
+<meta property="og:image" content="https://ephor.dev/og.png">
 <meta property="og:image:width" content="2400">
 <meta property="og:image:height" content="1260">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Ephor — control every AI agent before it touches production">
 <meta name="twitter:description" content="Risk-scored actions, one-click human approvals in Slack, and a tamper-evident audit chain. Your credentials never leave your infrastructure.">
-<meta name="twitter:image" content="https://www.ephor.dev/og.png">
+<meta name="twitter:image" content="https://ephor.dev/og.png">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Ephor",
- "url":"https://www.ephor.dev/","applicationCategory":"DeveloperApplication",
+ "url":"https://ephor.dev/","applicationCategory":"DeveloperApplication",
  "operatingSystem":"Web","description":"The identity and policy layer for AI agents: risk-scored actions, human approvals in Slack, per-agent trust levels, and a tamper-evident audit chain. Credentials never leave your infrastructure.",
  "offers":{"@type":"AggregateOffer","lowPrice":"199","highPrice":"1499","priceCurrency":"USD","offerCount":"3"}}
 </script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d94a17'/%3E%3Cpath d='M8 24a16 16 0 0 1 16-16' stroke='white' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M8 16.5A8.5 8.5 0 0 1 16.5 8' stroke='rgba(255,255,255,.55)' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='8' cy='24' r='2.6' fill='white'/%3E%3Ccircle cx='24' cy='8' r='2.2' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d94a17'/%3E%3Cpath d='M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z' stroke='white' stroke-width='2.4' stroke-linejoin='round' fill='none'/%3E%3Cpath d='m12 15.6 2.9 2.9 5.2-5.9' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -94,11 +94,20 @@ button{font:inherit;cursor:pointer}
 .logo b{font-family:var(--disp);font-size:15px;letter-spacing:-.01em;font-weight:700}
 .nav a.lnk{text-decoration:none;font-size:13.5px;color:var(--ink2)}
 .nav a.lnk:hover{color:var(--ink)}
-@media (max-width:700px){.nav a.lnk{display:none}}
+@media (max-width:700px){.nav a.lnk:not(.signin){display:none}.nav .in{gap:14px}}
 /* ============ hero ============ */
 .hero{padding:84px 0 72px}
 .hero .in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:52px;align-items:center}
-@media (max-width:920px){.hero .in{grid-template-columns:1fr}}
+@media (max-width:920px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+  .sec{padding:52px 0}
+  .hero{padding:44px 0 40px}
+  .hero p.sub{font-size:15.5px}
+  .cta .btn{width:100%;justify-content:center}
+  .term .scr{min-height:250px;font-size:11.3px}
+  .stat .n{font-size:32px}
+  .ctaband .in{padding:48px 20px}
+}
 .hero h1{font-family:var(--disp);font-weight:700;font-size:clamp(32px,4.8vw,50px);line-height:1.08;letter-spacing:-.025em;margin:16px 0 18px;text-wrap:balance}
 .hero h1 .hl{color:var(--accent)}
 .hero p.sub{font-size:17px;color:var(--ink2);max-width:52ch;margin:0 0 30px}
@@ -231,14 +240,14 @@ footer .sp{flex:1}
 <body>
 
 <nav class="nav"><div class="in">
-  <a class="logo" href="#"><span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span><b>Ephor</b></a>
+  <a class="logo" href="#"><span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" fill="none"/><path d="m12 15.6 2.9 2.9 5.2-5.9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span><b>Ephor</b></a>
   <a class="lnk" href="#problem">Why</a>
   <a class="lnk" href="#product">Product</a>
   <a class="lnk" href="#how">How it works</a>
   <a class="lnk" href="#security">Security</a>
   <a class="lnk" href="#pricing">Pricing</a>
   <a class="lnk" href="#faq">FAQ</a>
-  <a class="lnk" href="tower-live.html" style="font-weight:600;color:var(--ink)">Sign in</a>
+  <a class="lnk signin" href="tower-live.html" style="font-weight:600;color:var(--ink)">Sign in</a>
   <a class="btn pri" href="app.html" style="padding:8px 16px;font-size:13px">Open live demo</a>
 </div></nav>
 

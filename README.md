@@ -48,7 +48,7 @@ Run `supabase/schema-v4.sql`. The pricing page's numbers are enforced **in the d
 
 The static site (landing, demo, Tower console) plus the `api/` serverless endpoints (Slack interactivity, Stripe checkout + webhook, retention cron) deploy to Vercel as-is — import the GitHub repo, no build step. Before deploying, bake your Supabase URL + anon key into `tower-live.html` (the `BAKED` constant at the top of its script) so visitors skip the config screen. **The gateway itself does not run on Vercel** — it's a long-lived process (MCP sessions, approval waits); run `gate/` on a VPS/Fly/Railway or locally next to the agent.
 
-Vercel env vars: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_BUSINESS`, `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, `CRON_SECRET`.
+Vercel env vars: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_BUSINESS`, `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, `CRON_SECRET`, `RESEND_API_KEY` + `EMAIL_FROM` (transactional email — team invites and purchase welcome; verify your domain in Resend first, and set the same SMTP in Supabase Auth for signup-confirmation mail).
 
 ## Setup
 
