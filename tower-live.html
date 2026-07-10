@@ -297,12 +297,13 @@ const CFG_KEY="gc-live-config";
 const BAKED={url:"https://fsakzdnnsnafovdmxybx.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzYWt6ZG5uc25hZm92ZG14eWJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTkyNTkyOTMsImV4cCI6MjA3NDgzNTI5M30.Pj95kWwzHoGtZTTzpn2JAl54-_IxS1RtS4P8ZmiGFG0"};
 // Pricing-page limits, mirrored from supabase/schema-v4.sql (the DB enforces them)
 const PLAN_LIMITS={trial:[10,30],starter:[3,30],team:[10,90],business:[null,365],enterprise:[null,3650]};
+const PLAN_SEATS={trial:3,starter:2,team:10,business:null,enterprise:null}; // schema-v6 plan_seats()
 const PLAN_ORDER=["trial","starter","team","business","enterprise"];
 const NOTIFY_PLANS=["trial","team","business","enterprise"];
 
 let db=null;
 const state={route:"overview",q:"",vfilter:"all",afilter:"all",chartTable:false,modal:false,expanded:new Set(),
-  actions:[],agents:[],policies:[],controls:{frozen:false},orgRow:null,connected:false,user:null,org:null,orgName:"",shell:false};
+  actions:[],agents:[],policies:[],controls:{frozen:false},orgRow:null,members:[],connected:false,user:null,org:null,orgName:"",shell:false};
 
 /* ============ audit chain verification (mirrors gate/chain.js) ============ */
 function stableStringify(v){
@@ -340,6 +341,7 @@ function onboardingCard(){
     {done:state.agents.length>0,t:"Connect your first agent",d:"The wizard provisions an identity and hands you the exact command.",act:`<button class="btn sm pri" data-ob-connect>+ Connect agent</button>`},
     {done:state.actions.length>0,t:"See its first action through the gate",d:"Ask the agent to do anything — even a read. It shows up here in realtime.",act:""},
     {done:!!state.orgRow?.slack_webhook_url,t:"Get approvals in Slack",d:"One click — held actions ping your channel with Approve/Deny buttons.",act:`<a class="btn sm" href="#/billing">Add to Slack</a>`},
+    {done:state.members.length>1,t:"Invite a teammate",d:"Approvals go faster with more eyes — seats are included in your plan.",act:`<a class="btn sm" href="#/team">Invite</a>`},
     {done:localStorage.getItem("gc-chain-verified")==="1",t:"Verify the audit chain",d:"Recompute every hash in your browser — the proof you'd show an auditor.",act:`<a class="btn sm" href="#/audit">Open flight recorder</a>`},
   ];
   const left=steps.filter(s=>!s.done).length;
@@ -405,6 +407,111 @@ async function slackDisconnect(){
   if(error)toast("bad","Disconnect failed",error.message);
   else{toast("ok","Slack disconnected","approvals stay in this console");await fetchAll();renderAll()}
 }
+/* ============ team (seat-limited invites via /api/invite) ============ */
+async function inviteTeammate(email,role){
+  const{data:{session}}=await db.auth.getSession();
+  if(!session){toast("bad","Sign in first","");return}
+  try{
+    const r=await fetch("/api/invite",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({email,role})});
+    const j=await r.json().catch(()=>({error:"HTTP "+r.status}));
+    if(j.ok){toast("ok","Teammate added",j.note||j.email);await fetchAll();renderAll()}
+    else toast("bad","Invite failed",j.error||"unexpected response");
+  }catch(e){toast("bad","Invites unavailable","the /api endpoints only exist on the hosted (Vercel) deploy")}
+}
+async function removeMember(user_id,email){
+  const{data:{session}}=await db.auth.getSession();
+  try{
+    const r=await fetch("/api/invite",{method:"DELETE",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({user_id})});
+    const j=await r.json().catch(()=>({error:"HTTP "+r.status}));
+    if(j.ok){toast("ok","Member removed",email||"");await fetchAll();renderAll()}
+    else toast("bad","Remove failed",j.error||"");
+  }catch(e){toast("bad","Unavailable","the /api endpoints only exist on the hosted (Vercel) deploy")}
+}
+
+/* ============ policy template packs (framework-aligned rule sets) ============ */
+const TEMPLATES=[
+ {id:"eu-ai-act",name:"EU AI Act — human oversight",tag:"Art. 14 · Art. 12",
+  desc:"Meaningful human oversight: a person decides every high-impact action before it executes (Art. 14). Your tamper-evident audit chain already covers the Art. 12 logging duty.",
+  rules:[
+   ["EU-AIA · high-risk needs a human","Art. 14 — a natural person signs off before any high-risk action executes",{risks:["high"],effect:"hold"}],
+   ["EU-AIA · secrets are off-limits","credentials never flow through an agent",{verbs:["read-secret"],effect:"deny"}],
+   ["EU-AIA · outbound comms need review","customer-facing messages wait for a human",{servers:["slack","*mail*","*message*"],risks:["medium","high"],effect:"hold"}]]},
+ {id:"soc2",name:"SOC 2 — change management",tag:"CC8.1",
+  desc:"No unreviewed changes to production systems: deploys, patches, and scaling go through the approval queue; interactive shells are refused.",
+  rules:[
+   ["SOC2 · infra changes need review","apply / patch / scale / rollout wait for approval",{verbs:["apply","patch","scale","rollout-restart","create","edit","set"],effect:"hold"}],
+   ["SOC2 · no interactive shells","kubectl exec is denied outright",{verbs:["exec"],effect:"deny"}],
+   ["SOC2 · destructive ops need review","delete / drain / cordon wait for a human",{verbs:["delete","drain","cordon","taint"],effect:"hold"}]]},
+ {id:"gdpr",name:"GDPR — customer data guardrails",tag:"Art. 5 · Art. 17",
+  desc:"Data-store writes and erasures execute by human decision, not by default — and the decision trail is recorded for accountability (Art. 5(2)).",
+  rules:[
+   ["GDPR · data deletions need sign-off","erasure requests execute only after human review",{servers:["postgres","mongodb","sqlite","*db*"],risks:["high"],effect:"hold"}],
+   ["GDPR · data-store writes need review",null,{servers:["postgres","mongodb","sqlite","*db*"],risks:["medium"],effect:"hold"}],
+   ["GDPR · secrets are off-limits",null,{verbs:["read-secret"],effect:"deny"}]]},
+ {id:"pci",name:"Payments guardrails",tag:"PCI-DSS-minded",
+  desc:"Payment systems get the tightest gate: nothing above read-only touches Stripe or billing without a human, and payment secrets are never readable.",
+  rules:[
+   ["PCI · payment ops need sign-off","Stripe / billing tools above low risk wait",{servers:["stripe","*pay*","*billing*"],risks:["medium","high"],effect:"hold"}],
+   ["PCI · secrets denied",null,{verbs:["read-secret"],effect:"deny"}]]},
+ {id:"zerotrust",name:"Zero-trust baseline",tag:"strict",
+  desc:"The strictest sane default: high risk is refused outright, medium waits for a human, reads flow freely.",
+  rules:[
+   ["ZT · high risk denied",null,{risks:["high"],effect:"deny"}],
+   ["ZT · medium risk needs approval",null,{risks:["medium"],effect:"hold"}],
+   ["ZT · low risk auto-clears",null,{risks:["low"],effect:"allow"}]]},
+];
+async function applyTemplate(tpl){
+  const locked=state.policies.find(p=>p.locked);
+  const base=locked?locked.ord:(Math.max(0,...state.policies.map(p=>p.ord))+1);
+  if(locked){const{error:be}=await db.from("policies").update({ord:base+tpl.rules.length}).eq("id",locked.id);if(be){toast("bad","Couldn't apply pack",be.message);return false}}
+  const rows=tpl.rules.map(([name,desc,m],i)=>({ord:base+i,name,description:desc||tpl.tag,agents:null,
+    verbs:m.verbs||null,servers:m.servers||null,tools:m.tools||null,risks:m.risks||null,effect:m.effect,enabled:true,locked:false,org_id:state.org}));
+  const{error}=await db.from("policies").insert(rows);
+  if(error){toast("bad","Couldn't apply pack",error.message);return false}
+  toast("ok",tpl.name,`${rows.length} rules added — live for the gate's next action`);
+  await refresh("policies");return true;
+}
+function openTemplatesModal(){
+  state.modal=true;
+  const r=$("#modalroot");
+  r.innerHTML=`<div class="ovl" id="ovl"><div class="modal" role="dialog" aria-modal="true" style="width:min(560px,100%)">
+    <h3>Policy templates</h3>
+    <p style="margin:-6px 0 14px;font-size:12.5px;color:var(--ink3)">Framework-aligned rule packs. Applied rules slot above your default and are live for the gate's next action — tweak or disable any of them afterwards.</p>
+    ${TEMPLATES.map(t=>`<div style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:9px"><b style="font-size:13.5px">${esc(t.name)}</b><span class="risk">${esc(t.tag)}</span><span class="sp" style="flex:1"></span><button class="btn sm pri" data-tpl="${t.id}">Apply ${t.rules.length} rules</button></div>
+      <div style="font-size:12.5px;color:var(--ink2);margin-top:7px">${esc(t.desc)}</div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:6px;font-family:var(--mono)">${t.rules.map(x=>esc(x[0])).join(" · ")}</div>
+    </div>`).join("")}
+    <div class="mact"><button class="btn" id="mcxl">Close</button></div>
+  </div></div>`;
+  const close=()=>{state.modal=false;r.innerHTML="";renderAll()};
+  $("#ovl").addEventListener("click",e=>{if(e.target.id==="ovl")close()});
+  $("#mcxl").onclick=close;
+  r.querySelectorAll("[data-tpl]").forEach(b=>b.onclick=async()=>{
+    b.disabled=true;b.textContent="Applying…";
+    const ok=await applyTemplate(TEMPLATES.find(t=>t.id===b.dataset.tpl));
+    if(ok){b.textContent="Applied ✓"}else{b.disabled=false;b.textContent="Apply"}
+  });
+}
+
+/* ============ org settings (the gate reads these live, ≤3 s) ============ */
+async function saveSettings(){
+  const num=id=>{const v=$("#"+id).value.trim();return v===""?null:Number(v)};
+  const settings={...(state.orgRow?.settings||{})};
+  const set=(k,v)=>{if(v==null||Number.isNaN(v))delete settings[k];else settings[k]=v};
+  set("hold_timeout_s",num("ss-hold"));
+  set("risk_medium",num("ss-med"));
+  set("risk_high",num("ss-high"));
+  const mws=num("ss-mws"),mwe=num("ss-mwe");
+  if(mws!=null&&mwe!=null&&mws>=0&&mws<24&&mwe>=0&&mwe<=24)settings.maintenance_window=[mws,mwe];else delete settings.maintenance_window;
+  const dt=$("#ss-trust").value;if(dt&&dt!=="guarded")settings.default_trust=dt;else delete settings.default_trust;
+  if(settings.risk_medium!=null&&settings.risk_high!=null&&settings.risk_medium>=settings.risk_high){toast("bad","Check thresholds","the medium cutoff must be below the high cutoff");return}
+  const name=$("#ss-name").value.trim()||state.orgName;
+  const{error}=await db.from("orgs").update({name,settings}).eq("id",state.org);
+  if(error)toast("bad","Save failed",error.message);
+  else{state.orgName=name;toast("ok","Settings saved","the gate picks them up within ~3 seconds");await fetchAll();renderAll()}
+}
+
 function billingReturn(){
   const q=new URLSearchParams(location.search),b=q.get("billing"),s=q.get("slack");
   if(!b&&!s)return;
@@ -472,16 +579,17 @@ function renderAuth(mode,err){
 
 /* ============ data (RLS scopes every query to the user's org) ============ */
 async function fetchAll(){
-  const [a,g,p,c,o]=await Promise.all([
+  const [a,g,p,c,o,m]=await Promise.all([
     db.from("actions").select("*").order("ts",{ascending:false}).limit(400),
     db.from("agents").select("*").order("id"),
     db.from("policies").select("*").order("ord"),
     db.from("controls").select("*").eq("org_id",state.org).maybeSingle(),
     db.from("orgs").select("*").eq("id",state.org).maybeSingle(),
+    db.from("memberships").select("*").order("created_at"),
   ]);
   if(a.error)throw a.error;
   state.actions=a.data||[];state.agents=g.data||[];state.policies=p.data||[];
-  state.controls=c.data||{frozen:false};state.orgRow=o.data||null;
+  state.controls=c.data||{frozen:false};state.orgRow=o.data||null;state.members=m.data||[];
 }
 function subscribe(){
   db.channel("gc-live")
@@ -545,7 +653,7 @@ let wizPoll=null;
 function dl(name,text){const b=new Blob([text],{type:"text/plain"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
 const rndToken=()=>{const b=new Uint8Array(24);crypto.getRandomValues(b);return"gck_"+[...b].map(x=>x.toString(16).padStart(2,"0")).join("")};
 function openWizard(){
-  const w={step:1,name:"my-agent-"+Math.floor(Math.random()*900+100),trust:"guarded",mode:"local",systems:new Set(["github"]),client:"claude-code",token:null,host:localStorage.getItem("gc-host")||"http://localhost:8760",openedAt:new Date().toISOString()};
+  const w={step:1,name:"my-agent-"+Math.floor(Math.random()*900+100),trust:state.orgRow?.settings?.default_trust||"guarded",mode:"local",systems:new Set(["github"]),client:"claude-code",token:null,host:localStorage.getItem("gc-host")||"http://localhost:8760",openedAt:new Date().toISOString()};
   const root=document.createElement("div");root.className="ovl";document.body.appendChild(root);
   state.modal=true;
   const close=()=>{clearInterval(wizPoll);wizPoll=null;root.remove();state.modal=false;renderAll()};
@@ -845,11 +953,19 @@ const PAGES={
       <div class="actl">
         <span class="label">Trust</span>
         <select class="sel" data-trust="${esc(a.id)}">${["read-only","guarded","autonomous"].map(t=>`<option ${a.trust===t?"selected":""}>${t}</option>`).join("")}</select>
+        <span class="label" title="autonomy budget — actions per hour before escalating to HOLD">Budget/h</span>
+        <input type="number" min="0" class="sel" style="width:64px" data-bud="${esc(a.id)}" value="${a.budget_per_hour??""}" placeholder="∞">
         <span class="sp"></span>
         <button class="btn sm ${a.status==="revoked"?"ok":"bad"}" data-rev="${esc(a.id)}">${a.status==="revoked"?"Restore":"Revoke"}</button>
       </div></div></div>`;}).join("")||`<div class="card" style="grid-column:1/-1"><div class="empty"><b>No agents yet</b>Click “+ Connect agent” — the wizard provisions an identity and hands you the exact command to run.</div></div>`}</div>`;
   $("#connect2").onclick=openWizard;
   el.querySelectorAll("[data-trust]").forEach(s=>s.onchange=()=>setTrust(s.dataset.trust,s.value));
+  el.querySelectorAll("[data-bud]").forEach(i=>i.onchange=async()=>{
+    const v=i.value.trim()===""?null:Math.max(0,parseInt(i.value,10)||0);
+    const{error}=await db.from("agents").update({budget_per_hour:v}).eq("id",i.dataset.bud);
+    if(error)toast("bad","Budget update failed",error.message);
+    else toast("ok","Autonomy budget updated",`${i.dataset.bud} → ${v==null?"unlimited":v+"/h"}`);
+  });
   el.querySelectorAll("[data-rev]").forEach(b=>b.onclick=()=>{
     const a=state.agents.find(x=>x.id===b.dataset.rev);
     setStatus(a.id,a.status==="revoked"?"active":"revoked");
@@ -880,9 +996,10 @@ const PAGES={
       <td class="num">${hits(p)}</td>
       <td>${p.locked?`<span style="font-size:11px;color:var(--ink3)">always on</span>`:`<button class="tgl ${p.enabled?"on":""}" data-pol="${p.id}" role="switch" aria-checked="${p.enabled}" aria-label="Toggle ${esc(p.name)}"><i></i></button>`}</td>
     </tr>`).join("")}</tbody></table></div></div>
-  <div class="mt"><button class="btn pri" id="newpol">New policy</button></div>`;
+  <div class="mt" style="display:flex;gap:10px"><button class="btn pri" id="newpol">New policy</button><button class="btn" id="tplbtn">Apply a template pack</button></div>`;
   el.querySelectorAll("[data-pol]").forEach(b=>b.onclick=()=>togglePolicy(state.policies.find(p=>String(p.id)===b.dataset.pol)));
   $("#newpol").onclick=openPolicyModal;
+  $("#tplbtn").onclick=openTemplatesModal;
  }},
  audit:{t:"Flight recorder",icon:"doc",render(el){
   let rows=state.actions.filter(a=>a.verdict!=="hold");
@@ -912,6 +1029,44 @@ const PAGES={
     l.href=u;l.download="groundcontrol-audit.csv";l.click();URL.revokeObjectURL(u);
     toast("ok","Export ready","groundcontrol-audit.csv");
   };
+ }},
+ team:{t:"Team",icon:"users",render(el){
+  const plan=state.orgRow?.plan||"trial";
+  const lim=PLAN_SEATS[plan]===undefined?null:PLAN_SEATS[plan];
+  const used=state.members.length;
+  const atLimit=lim!=null&&used>=lim;
+  const my=state.members.find(m=>m.user_id===state.user?.id);
+  const canManage=!!my&&["owner","admin"].includes(my.role);
+  const ROLE_DESC={owner:"full control",admin:"manage team & policies",operator:"approve & operate",viewer:"read-only"};
+  el.innerHTML=`<h2 class="pgttl">Team</h2>
+  <p class="pgsub">Everyone who can sign in to <b>${esc(state.orgName)}</b>'s Tower. Operators approve and manage agents; viewers watch. Seats are part of your plan and enforced in the database.</p>
+  <div class="grid tiles">
+    <div class="card tile ${atLimit?"hot":""}"><span class="label">Seats</span><div class="v num">${used}${lim!=null?`<span style="font-size:15px;color:var(--ink3)"> / ${lim}</span>`:""}</div><div class="d">${lim==null?"unlimited on this plan":atLimit?`limit reached — <a href="#/billing" style="color:var(--ink2)">upgrade to invite more</a>`:"included in the "+esc(plan)+" plan"}</div></div>
+    <div class="card tile"><span class="label">Your role</span><div class="v" style="text-transform:capitalize">${esc(my?.role||"member")}</div><div class="d">${esc(ROLE_DESC[my?.role]||"")}</div></div>
+    <div class="card tile" style="grid-column:span 2"><span class="label">Invite a teammate</span>
+      <div class="arow" style="margin-top:10px">
+        <input type="email" id="inv-email" placeholder="teammate@company.com" class="sel" style="flex:1;min-width:180px" ${canManage&&!atLimit?"":"disabled"}>
+        <select id="inv-role" class="sel" ${canManage&&!atLimit?"":"disabled"}><option value="operator">operator</option><option value="admin">admin</option><option value="viewer">viewer</option></select>
+        <button class="btn pri sm" id="inv-go" ${canManage&&!atLimit?"":"disabled"}>Send invite</button>
+      </div>
+      <div class="d" style="margin-top:8px">${canManage?(atLimit?"Seat limit reached for this plan.":"They get an email, set a password, and land straight in this Tower."):"Only an owner or admin can invite."}</div></div>
+  </div>
+  <div class="card mt"><div class="hd"><h3>Members</h3></div><div class="bd tblwrap"><table>
+    <thead><tr><th>Member</th><th>Role</th><th>Joined</th><th></th></tr></thead>
+    <tbody>${state.members.map(m=>`<tr>
+      <td><span class="mono" style="font-size:12.5px">${esc(m.email||m.user_id.slice(0,8)+"…")}</span>${m.user_id===state.user?.id?` <span class="risk">you</span>`:""}</td>
+      <td><span class="pill ${m.role==="owner"?"info":"mut"}">${esc(m.role)}</span></td>
+      <td style="color:var(--ink3);font-size:12.5px">${ago(m.created_at)}</td>
+      <td style="text-align:right">${canManage&&m.role!=="owner"&&m.user_id!==state.user?.id?`<button class="btn sm bad" data-rm="${esc(m.user_id)}" data-rme="${esc(m.email||"")}">Remove</button>`:""}</td>
+    </tr>`).join("")||`<tr><td colspan="4"><div class="empty"><b>Just you so far</b>Invite a teammate above — approvals go faster with more eyes.</div></td></tr>`}</tbody>
+  </table></div></div>`;
+  const go=$("#inv-go");if(go)go.onclick=()=>{
+    const em=$("#inv-email").value.trim();
+    if(!em){toast("bad","Enter an email","");return}
+    go.disabled=true;go.textContent="Sending…";
+    inviteTeammate(em,$("#inv-role").value).finally(()=>{go.disabled=false;go.textContent="Send invite"});
+  };
+  el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>removeMember(b.dataset.rm,b.dataset.rme));
  }},
  sandboxes:{t:"Sandboxes",icon:"box",soon:true,render(el){
   el.innerHTML=`<h2 class="pgttl">Agent sandboxes</h2>
@@ -956,6 +1111,37 @@ const PAGES={
   el.querySelectorAll("[data-slackon]").forEach(b=>b.onclick=slackConnect);
   el.querySelectorAll("[data-slackoff]").forEach(b=>b.onclick=slackDisconnect);
   $("#cporg").onclick=e=>{navigator.clipboard.writeText("GC_ORG_ID="+state.org);e.target.textContent="Copied ✓";setTimeout(()=>e.target.textContent="Copy",1400)};
+ }},
+ settings:{t:"Settings",icon:"gear",render(el){
+  const st=state.orgRow?.settings||{};
+  const mw=Array.isArray(st.maintenance_window)?st.maintenance_window:["",""];
+  const fld=(id,label,val,ph,hint)=>`<div><label class="label" for="${id}" style="display:block;margin-bottom:5px">${label}</label>
+    <input type="number" id="${id}" class="sel" style="width:110px" value="${val??""}" placeholder="${ph}">
+    <div style="font-size:11.5px;color:var(--ink3);margin-top:4px;max-width:230px">${hint}</div></div>`;
+  el.innerHTML=`<h2 class="pgttl">Settings</h2>
+  <p class="pgsub">Your gate, your rules. Everything here is stored on your company and picked up by the gateway within ~3 seconds — no restarts, no config files. Blank = the default.</p>
+  <div class="card"><div class="hd"><h3>Company</h3></div><div class="bd">
+    <label class="label" for="ss-name" style="display:block;margin-bottom:5px">Company name</label>
+    <input type="text" id="ss-name" class="sel" style="width:min(320px,100%)" value="${esc(state.orgName)}">
+  </div></div>
+  <div class="card mt"><div class="hd"><h3>Approvals</h3></div><div class="bd" style="display:flex;gap:26px;flex-wrap:wrap">
+    ${fld("ss-hold","Hold timeout (seconds)",st.hold_timeout_s,"300","How long a held action waits for a human before auto-deny. Default 300 s.")}
+    <div><label class="label" for="ss-trust" style="display:block;margin-bottom:5px">Default trust for new agents</label>
+      <select id="ss-trust" class="sel">${["read-only","guarded","autonomous"].map(t=>`<option ${(st.default_trust||"guarded")===t?"selected":""}>${t}</option>`).join("")}</select>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:4px;max-width:230px">Pre-selected in the connect-agent wizard. Default guarded.</div></div>
+  </div></div>
+  <div class="card mt"><div class="hd"><h3>Risk scoring</h3></div><div class="bd" style="display:flex;gap:26px;flex-wrap:wrap">
+    ${fld("ss-med","Medium-risk cutoff",st.risk_medium,"35","Score at which an action counts as medium risk. Default 35.")}
+    ${fld("ss-high","High-risk cutoff",st.risk_high,"70","Score at which an action counts as high risk. Lower = stricter. Default 70.")}
+  </div></div>
+  <div class="card mt"><div class="hd"><h3>Maintenance window</h3></div><div class="bd">
+    <div style="display:flex;gap:26px;flex-wrap:wrap">
+      ${fld("ss-mws","Starts (UTC hour)",mw[0],"2","Actions outside the window get +10 risk.")}
+      ${fld("ss-mwe","Ends (UTC hour)",mw[1],"5","Default window 02–05 UTC. Blank both to use the default.")}
+    </div>
+  </div></div>
+  <div class="mt"><button class="btn pri" id="ss-save">Save settings</button></div>`;
+  $("#ss-save").onclick=saveSettings;
  }},
 };
 
@@ -1008,6 +1194,8 @@ const ICONS={
  sliders:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5h8M13 4.5h1M2 11.5h3M8 11.5h6"/><circle cx="11" cy="4.5" r="1.7"/><circle cx="6" cy="11.5" r="1.7"/></svg>',
  doc:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1.5h5.5L13 5v9.5H4Z"/><path d="M9.5 1.5V5H13M6 8h4.5M6 10.5h4.5"/></svg>',
  card:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="3" width="13" height="10" rx="1.6"/><path d="M1.5 6.2h13M4 10.2h3"/></svg>',
+ users:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.8" cy="5.4" r="2.4"/><path d="M1.6 13.4c.5-2.4 2.2-3.7 4.2-3.7s3.7 1.3 4.2 3.7"/><circle cx="11.6" cy="5.9" r="1.9"/><path d="M11 9.8c1.7.1 3 1.2 3.4 3"/></svg>',
+ gear:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.6v1.9M8 12.5v1.9M1.6 8h1.9M12.5 8h1.9M3.5 3.5l1.3 1.3M11.2 11.2l1.3 1.3M12.5 3.5l-1.3 1.3M4.8 11.2l-1.3 1.3"/></svg>',
 };
 function renderShell(){
   state.shell=true;
@@ -1126,7 +1314,27 @@ function applyTheme(){
 applyTheme();
 
 /* ============ boot ============ */
+function renderSetPassword(err){
+  $("#app").innerHTML=`<div class="setup"><div class="card">
+    <h1>Welcome to the team</h1>
+    <p>Your invite is confirmed — pick a password and you'll land straight in your company's Tower.</p>
+    <label for="np">Choose a password</label><input id="np" type="password" placeholder="••••••••" autocomplete="new-password">
+    <label for="np2">Repeat it</label><input id="np2" type="password" placeholder="••••••••" autocomplete="new-password">
+    ${err?`<div class="err">${esc(err)}</div>`:""}
+    <button class="btn pri" id="npgo">Enter the Tower →</button>
+  </div></div>`;
+  $("#npgo").onclick=async()=>{
+    const p=$("#np").value,p2=$("#np2").value;
+    if(p.length<6){renderSetPassword("Use at least 6 characters.");return}
+    if(p!==p2){renderSetPassword("The passwords don't match.");return}
+    $("#npgo").disabled=true;$("#npgo").textContent="Setting up…";
+    const{error}=await db.auth.updateUser({password:p});
+    if(error){renderSetPassword(error.message);return}
+    afterAuth();
+  };
+}
 async function boot(){
+  const invited=/type=invite|type=recovery/.test(location.hash);
   if(location.hash.length>1&&location.hash.includes("url=")){
     const h=new URLSearchParams(location.hash.slice(1));
     if(h.get("url")&&h.get("key")){
@@ -1138,8 +1346,12 @@ async function boot(){
   if(!c){renderProjectConfig();return}
   try{
     db=window.supabase.createClient(c.url,c.key);
-    const{data:{session}}=await db.auth.getSession();
-    if(session)await afterAuth();
+    let{data:{session}}=await db.auth.getSession();
+    if(invited&&!session){ // the client consumes the invite tokens from the hash asynchronously
+      for(let i=0;i<10&&!session;i++){await new Promise(r=>setTimeout(r,400));({data:{session}}=await db.auth.getSession())}
+    }
+    if(session&&invited)renderSetPassword();
+    else if(session)await afterAuth();
     else renderAuth("login");
   }catch(e){renderProjectConfig("Connection failed: "+(e.message||e)+" — check the URL/key and that the schema is applied.")}
 }

@@ -41,7 +41,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     const [p, c, o] = await Promise.all([
       db.from("policies").select("*").eq("org_id", orgId),
       db.from("controls").select("*").eq("org_id", orgId).maybeSingle(),
-      db.from("orgs").select("plan, plan_status, slack_webhook_url").eq("id", orgId).maybeSingle(),
+      db.from("orgs").select("plan, plan_status, slack_webhook_url, settings").eq("id", orgId).maybeSingle(),
     ]);
     const entry = { at: Date.now(), policies: (!p.error && p.data) || [], controls: (!c.error && c.data) || { frozen: false }, org: (!o.error && o.data) || { plan: "trial" } };
     sharedCache.set(orgId, entry);
@@ -112,8 +112,8 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     });
   }
 
-  async function waitForDecision(actionId) {
-    const deadline = Date.now() + holdTimeoutMs;
+  async function waitForDecision(actionId, timeoutMs = holdTimeoutMs) {
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 1500));
       const { data } = await db.from("actions").select("verdict").eq("id", actionId).single();
@@ -126,12 +126,6 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
   // ---- the gate. identity = { agentId, ns, presentedToken, sessionId } ----
   async function gated(identity, meta, args, execute) {
     const t0 = Date.now();
-    const mw = maintenanceWindowFactor(cfg.maintenanceWindowUTC);
-    if (mw && meta.score != null) {
-      meta.score = Math.min(100, meta.score + 10);
-      meta.factors = [...(meta.factors ?? []), mw];
-      meta.risk = meta.score >= 70 ? "high" : meta.score >= 35 ? "medium" : "low";
-    }
     const agent = await loadAgent(identity.agentId);
     // Multi-tenant: an agent MUST be provisioned to an org (created in the console).
     // No org → we can't isolate its data, so we refuse. Fail closed.
@@ -139,6 +133,17 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       return reply(`GroundControl DENIED: agent "${identity.agentId}" is not provisioned. Create it in the GroundControl console (it must belong to a company/org) before connecting.`, true);
     }
     const { policies, controls, org } = await loadShared(agent.org_id);
+
+    // Per-org gate settings (console → Settings) beat the process-wide defaults.
+    const st = org.settings || {};
+    const mwWindow = Array.isArray(st.maintenance_window) && st.maintenance_window.length === 2 ? st.maintenance_window : cfg.maintenanceWindowUTC;
+    const mw = maintenanceWindowFactor(mwWindow);
+    if (mw && meta.score != null) {
+      meta.score = Math.min(100, meta.score + 10);
+      meta.factors = [...(meta.factors ?? []), mw];
+    }
+    const hi = Number(st.risk_high) || 70, med = Number(st.risk_medium) || 35;
+    if (meta.score != null) meta.risk = meta.score >= hi ? "high" : meta.score >= med ? "medium" : "low";
 
     if (agent.token && agent.token !== identity.presentedToken) {
       await chainAppend(agent.org_id, "denied", null, { agent: agent.id, reason: "identity token mismatch" });
@@ -183,7 +188,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       const hooks = { slackUrl: org.slack_webhook_url || undefined }; // org's own channel ("Add to Slack") beats env defaults
       const notify = (notifier.enabled || !!org.slack_webhook_url) && NOTIFY_PLANS.has(org.plan ?? "trial");
       if (notify) notifier.notifyHold(notif, hooks);
-      verdict = await waitForDecision(id);
+      verdict = await waitForDecision(id, Number(st.hold_timeout_s) > 0 ? Number(st.hold_timeout_s) * 1000 : holdTimeoutMs);
       if (notify) notifier.notifyDecision(notif, verdict, verdict === "expired" ? "timeout" : "human operator", hooks);
       await chainAppend(agent.org_id, "decided", id, { verdict, by: verdict === "expired" ? "timeout" : "human" });
       if (verdict === "denied") return reply(`GroundControl: a human operator DENIED this action. The decision is recorded. Do not retry; explain your goal to the operator instead.`, true);
