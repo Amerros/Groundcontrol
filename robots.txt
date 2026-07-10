@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /demo/
+Disallow: /tower-live
+
+Sitemap: https://www.ephor.dev/sitemap.xml
