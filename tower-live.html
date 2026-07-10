@@ -743,8 +743,11 @@ const catById=id=>CATALOG.find(c=>c.id===id);
 let wizPoll=null;
 function dl(name,text){const b=new Blob([text],{type:"text/plain"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
 const rndToken=()=>{const b=new Uint8Array(24);crypto.getRandomValues(b);return"gck_"+[...b].map(x=>x.toString(16).padStart(2,"0")).join("")};
+// Your hosted gateway URL — set this once it's deployed (e.g. Railway) and every
+// customer's wizard pre-fills it. Empty → the wizard asks for a host.
+const GATE_HOST="";
 function openWizard(){
-  const w={step:1,name:"my-agent-"+Math.floor(Math.random()*900+100),trust:state.orgRow?.settings?.default_trust||"guarded",mode:"local",systems:new Set(["github"]),client:"claude-code",token:null,host:localStorage.getItem("gc-host")||"http://localhost:8760",openedAt:new Date().toISOString()};
+  const w={step:1,name:"my-agent-"+Math.floor(Math.random()*900+100),trust:state.orgRow?.settings?.default_trust||"guarded",mode:"remote",systems:new Set(["github"]),client:"claude-code",token:null,host:localStorage.getItem("gc-host")||GATE_HOST||"",openedAt:new Date().toISOString()};
   const root=document.createElement("div");root.className="ovl";document.body.appendChild(root);
   state.modal=true;
   const close=()=>{clearInterval(wizPoll);wizPoll=null;root.remove();state.modal=false;renderAll()};
@@ -762,8 +765,8 @@ function openWizard(){
   };
   const remoteSnippet=()=>{
     if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add ephor --transport http ${w.host}/mcp --header "Authorization: Bearer ${w.token}"`};
-    if(w.client==="other")return{t:"Any MCP client — connect over Streamable HTTP (the MCP standard transport):",
-      c:`endpoint:   ${w.host}/mcp\ntransport:  streamable-http\nheader:     Authorization: Bearer ${w.token}\n\n# typical JSON config shape:\n${JSON.stringify({mcpServers:{ephor:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)}`};
+    if(w.client==="other")return{t:"Any MCP client — Microsoft Foundry, LangGraph, CrewAI, OpenAI Agents SDK, custom runtimes:",
+      c:`# In your agent platform, add an MCP tool/server with:\nendpoint:   ${w.host}/mcp\ntransport:  streamable-http (the MCP standard)\nheader:     Authorization: Bearer ${w.token}\n\n# typical JSON config shape:\n${JSON.stringify({mcpServers:{ephor:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)}`};
     return{t:"Add to your MCP config:",c:JSON.stringify({mcpServers:{ephor:{type:"http",url:`${w.host}/mcp`,headers:{Authorization:`Bearer ${w.token}`}}}},null,2)};
   };
   const snippets=()=>w.mode==="remote"?remoteSnippet():localSnippet();
@@ -776,8 +779,8 @@ function openWizard(){
         <label>Agent name</label><input type="text" id="wn" value="${esc(w.name)}">
         <label>How does it connect?</label>
         <div class="chips">
-          <span class="chipb ${w.mode==="local"?"on":""}" data-m="local">Local process<small>runs next to the agent (stdio)</small></span>
-          <span class="chipb ${w.mode==="remote"?"on":""}" data-m="remote">Hosted / remote<small>connect over the network with a token</small></span>
+          <span class="chipb ${w.mode==="remote"?"on":""}" data-m="remote">Connect with a URL — recommended<small>works with any agent, nothing to install</small></span>
+          <span class="chipb ${w.mode==="local"?"on":""}" data-m="local">Self-hosted gateway — advanced<small>the gate runs on your own machine</small></span>
         </div>
         <label>Trust level</label><div class="chips">${["read-only","guarded","autonomous"].map(t=>`<span class="chipb ${w.trust===t?"on":""}" data-t="${t}">${t}<small>${t==="read-only"?"only low-risk actions":t==="guarded"?"risky actions need approval":"medium risk auto-clears"}</small></span>`).join("")}</div>
         <label>Systems to gate <span style="color:var(--ink3)">(Kubernetes/kubectl always included)</span></label>
@@ -800,10 +803,12 @@ function openWizard(){
     }else if(w.step===2){
       const s=snippets();
       const extra=w.mode==="remote"
-        ?`<label style="margin-top:14px">Your hosted gateway host</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="https://gc.yourcompany.com"><p class="sub" style="margin-top:6px">Run it once: <span class="mono">GC_ORG_ID=${esc(state.org||"…")} npm run hosted</span> in <span class="mono">gate/</span>. The token above is bound to this agent — nothing to install on the agent side.</p>`
-        :`<label>Gateway files (pre-filled for the systems you picked)</label><div class="chips"><span class="chipb" id="dlcfg">⬇ gateway.config.json</span><span class="chipb" id="dlenv">⬇ .env template</span></div><p class="sub" style="margin-top:12px">Drop both next to <span class="mono">gateway.js</span>, fill in the tokens for your systems, then start your agent.</p>`;
+        ?(GATE_HOST&&w.host===GATE_HOST
+          ?`<p class="sub" style="margin-top:12px">That's it — the token above <b>is</b> this agent's identity. Paste the snippet, and the agent's very next action shows up in your Tower. Revoke the token anytime from the Agents page.</p>`
+          :`<label style="margin-top:14px">Gateway URL</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="https://gate.ephor.dev"><p class="sub" style="margin-top:6px">Operator setup (once): deploy <span class="mono">gate/</span> to Railway/Fly and put its URL here — or bake it into <span class="mono">GATE_HOST</span> in this file so this field disappears for everyone.</p>`)
+        :`<label>Gateway files (pre-filled for the systems you picked)</label><div class="chips"><span class="chipb" id="dlcfg">⬇ gateway.config.json</span><span class="chipb" id="dlenv">⬇ .env template</span></div><p class="sub" style="margin-top:12px">Drop both next to <span class="mono">gateway.js</span>, fill in the tokens for your systems, then start your agent. Best when credentials must never leave your infrastructure.</p>`;
       root.innerHTML=`<div class="wiz">${steps}<h3>Point the agent at the gate</h3><p class="sub">${w.mode==="remote"?"The agent connects to your hosted gateway over HTTP — nothing to install.":"The agent's tools now come through Ephor — no code changes in the agent."}</p>
-        <div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"],["other","Other MCP client"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>
+        <div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"],["other","Foundry / any MCP"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>
         <div class="codehd"><label>${esc(s.t)}</label><button data-cp="1">Copy</button></div>
         <div class="code">${esc(s.c)}</div>
         ${extra}
@@ -812,7 +817,7 @@ function openWizard(){
       root.querySelector("[data-cp]").onclick=e=>{navigator.clipboard.writeText(snippets().c);e.target.textContent="Copied ✓";setTimeout(()=>e.target.textContent="Copy",1400)};
       if($("#dlcfg",root))$("#dlcfg",root).onclick=()=>dl("gateway.config.json",gwConfig());
       if($("#dlenv",root))$("#dlenv",root).onclick=()=>dl(".env",envTpl());
-      if($("#whost",root))$("#whost",root).oninput=e=>{w.host=e.target.value.trim().replace(/\/$/,"");localStorage.setItem("gc-host",w.host)};
+      if($("#whost",root)){$("#whost",root).oninput=e=>{w.host=e.target.value.trim().replace(/\/$/,"");localStorage.setItem("gc-host",w.host)};$("#whost",root).onchange=()=>draw();}
       $("#wb",root).onclick=()=>{w.step=1;draw()};
       $("#wnext",root).onclick=()=>{w.step=3;draw();watch()};
     }else{
