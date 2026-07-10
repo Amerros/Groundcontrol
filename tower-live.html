@@ -6,6 +6,10 @@
 <!-- LIVE console: connects to YOUR Supabase project (realtime) and decides real
      agent actions held by the gate. Same shell as the demo console (app.html),
      but every number on screen is a real row in your database. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d94a17'/%3E%3Cpath d='M8 24a16 16 0 0 1 16-16' stroke='white' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M8 16.5A8.5 8.5 0 0 1 16.5 8' stroke='rgba(255,255,255,.55)' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='8' cy='24' r='2.6' fill='white'/%3E%3Ccircle cx='24' cy='8' r='2.2' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
 /* ================= tokens (shared with app.html) ================= */
@@ -17,7 +21,8 @@
   --c-clear:#0e9d6a; --c-hold:#b57500; --c-deny:#c73535;
   --grid:#e4e6ea; --shadow:0 1px 2px rgba(15,20,30,.05),0 8px 24px rgba(15,20,30,.06);
   --mono:ui-monospace,"Cascadia Mono","JetBrains Mono","Roboto Mono",Consolas,monospace;
-  --sans:system-ui,"Segoe UI",sans-serif;
+  --sans:"Inter",system-ui,"Segoe UI",sans-serif;
+  --disp:"Space Grotesk","Inter",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -60,8 +65,8 @@ a{color:inherit}
 .shell{display:grid;grid-template-columns:228px minmax(0,1fr);height:100vh}
 .side{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;padding:16px 12px;gap:4px;overflow-y:auto}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;text-decoration:none}
-.brand .bx{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#fff;font-family:var(--mono);font-weight:700;font-size:12px;flex:none}
-.brand b{font-family:var(--mono);font-size:13.5px;letter-spacing:.04em}
+.brand .bx{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;flex:none}
+.brand b{font-family:var(--disp);font-size:14.5px;letter-spacing:-.01em;font-weight:700}
 .brand small{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase}
 .nav{display:flex;flex-direction:column;gap:2px}
 .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink2);text-decoration:none;font-size:13.5px}
@@ -218,13 +223,13 @@ tbody tr:hover{background:var(--raised)}
 .mact{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
 .fhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .fhead .sp{flex:1}
-.pgttl{margin:0 0 4px;font:650 19px/1.2 var(--sans);letter-spacing:-.015em}
+.pgttl{margin:0 0 4px;font:700 19.5px/1.2 var(--disp);letter-spacing:-.015em}
 .pgsub{margin:0 0 18px;color:var(--ink2);font-size:13px}
 .mt{margin-top:14px}
 /* setup / auth screens */
 .setup{max-width:520px;margin:60px auto;padding:0 20px}
 .setup .card{padding:26px}
-.setup h1{font:700 20px var(--mono);margin:0 0 6px}
+.setup h1{font:700 21px var(--disp);margin:0 0 6px;letter-spacing:-.015em}
 .setup p{color:var(--ink2);font-size:13.5px;margin:0 0 18px}
 .setup label{display:block;font-size:12px;color:var(--ink2);margin:12px 0 5px}
 .setup input{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:9px 11px;outline:0;font-family:var(--mono);font-size:12.5px}
@@ -325,6 +330,27 @@ async function verifyChain(){
     prev=e.hash;
   }
   toast("ok",`Audit chain intact — ${events.length} events`,"head "+prev.slice(0,20)+"…");
+  localStorage.setItem("gc-chain-verified","1");
+  renderAll();
+}
+
+/* ---------- getting-started checklist (real state, disappears when done) ---------- */
+function onboardingCard(){
+  const steps=[
+    {done:state.agents.length>0,t:"Connect your first agent",d:"The wizard provisions an identity and hands you the exact command.",act:`<button class="btn sm pri" data-ob-connect>+ Connect agent</button>`},
+    {done:state.actions.length>0,t:"See its first action through the gate",d:"Ask the agent to do anything — even a read. It shows up here in realtime.",act:""},
+    {done:!!state.orgRow?.slack_webhook_url,t:"Get approvals in Slack",d:"One click — held actions ping your channel with Approve/Deny buttons.",act:`<a class="btn sm" href="#/billing">Add to Slack</a>`},
+    {done:localStorage.getItem("gc-chain-verified")==="1",t:"Verify the audit chain",d:"Recompute every hash in your browser — the proof you'd show an auditor.",act:`<a class="btn sm" href="#/audit">Open flight recorder</a>`},
+  ];
+  const left=steps.filter(s=>!s.done).length;
+  if(!left)return "";
+  return `<div class="card" style="margin-bottom:14px;border-left:3px solid var(--accent)"><div class="hd"><h3>Get set up</h3><span class="sp"></span><span class="label">${steps.length-left} / ${steps.length} done</span></div><div class="bd" style="display:flex;flex-direction:column;gap:2px">
+    ${steps.map(s=>`<div class="arow" style="padding:7px 0;border-bottom:1px solid var(--line)">
+      <span style="width:20px;height:20px;border-radius:99px;flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;${s.done?"background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)":"border:1.5px solid var(--line);color:var(--ink3)"}">${s.done?"✓":""}</span>
+      <div style="flex:1;min-width:200px"><div style="font-weight:600;font-size:13px;${s.done?"color:var(--ink3);text-decoration:line-through":""}">${s.t}</div>${s.done?"":`<div style="font-size:12px;color:var(--ink3)">${s.d}</div>`}</div>
+      ${s.done?"":s.act}
+    </div>`).join("")}
+  </div></div>`;
 }
 
 /* ============ decisions & controls (real writes; the gate reacts in ~2 s) ============ */
@@ -738,6 +764,7 @@ const PAGES={
   const delta=h0?Math.round((h1-h0)/h0*100):0;
   const act=state.agents.filter(a=>a.status==="active").length;
   el.innerHTML=`
+  ${onboardingCard()}
   <div class="grid tiles">
     <div class="card tile"><span class="label">Active agents</span><div class="v num">${act}<span style="font-size:15px;color:var(--ink3)"> / ${state.agents.length}</span></div><div class="d">${state.agents.filter(a=>a.status==="revoked").length} revoked</div></div>
     <div class="card tile"><span class="label">Actions · 24 h</span><div class="v num">${nf(day.length)}</div><div class="d">${h0?`<span class="${delta>=0?"up":"dn"} num">${delta>=0?"↑":"↓"} ${Math.abs(delta)}%</span> vs previous 12 h`:"real actions through the gate"}</div></div>
@@ -773,6 +800,7 @@ const PAGES={
   </div>`;
   if(!state.chartTable)stackedSVG($("#chart1"),bins24());
   $("#tglchart").onclick=()=>{state.chartTable=!state.chartTable;renderAll()};
+  el.querySelectorAll("[data-ob-connect]").forEach(b=>b.onclick=openWizard);
  }},
  queue:{t:"Clearance queue",icon:"shield",render(el){
   const p=pending();
@@ -889,7 +917,7 @@ const PAGES={
   el.innerHTML=`<h2 class="pgttl">Agent sandboxes</h2>
   <p class="pgsub">Isolated runtimes for stateful agents, on the Kubernetes <b>Agent Sandbox</b> API — gVisor isolation, warm pools, scale-to-zero.</p>
   <div class="card"><div class="empty" style="padding:56px 20px"><b>On the roadmap</b>
-    We're building sandbox orchestration with our design partners — sandboxed agents will inherit your gate policies automatically, so run and govern stay one object model.<br><br>
+    Sandbox orchestration is in active development — sandboxed agents will inherit your gate policies automatically, so run and govern stay one object model.<br><br>
     <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20sandboxes">Tell us what you'd run in it →</a></div></div>`;
  }},
  billing:{t:"Plan & billing",icon:"card",render(el){
@@ -987,7 +1015,7 @@ function renderShell(){
   <div class="shell">
     <aside class="side">
       <a class="brand" href="index.html">
-        <span class="bx">GC</span>
+        <span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span>
         <span><b>GroundControl</b><small>Tower Console</small></span>
       </a>
       <nav class="nav" id="nav"></nav>

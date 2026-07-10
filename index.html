@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="GroundControl — the identity and policy layer for AI agents. Control every agent action before it touches production: policy gate, approval queue, tamper-evident audit.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d94a17'/%3E%3Cpath d='M8 24a16 16 0 0 1 16-16' stroke='white' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M8 16.5A8.5 8.5 0 0 1 16.5 8' stroke='rgba(255,255,255,.55)' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='8' cy='24' r='2.6' fill='white'/%3E%3Ccircle cx='24' cy='8' r='2.2' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <!--GC:KEEP-->
 <title>GroundControl — control every AI agent before it touches production</title>
 <style>
@@ -15,7 +19,8 @@
   --term:#10141a; --term-ink:#dfe5ec; --term-mut:#5c6878;
   --shadow:0 1px 2px rgba(15,20,30,.05),0 12px 32px rgba(15,20,30,.08);
   --mono:ui-monospace,"Cascadia Mono","JetBrains Mono","Roboto Mono",Consolas,monospace;
-  --sans:system-ui,"Segoe UI",sans-serif;
+  --sans:"Inter",system-ui,"Segoe UI",sans-serif;
+  --disp:"Space Grotesk","Inter",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -54,7 +59,7 @@ button{font:inherit;cursor:pointer}
 .mono{font-family:var(--mono)}
 .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
 .sec{padding:84px 0}
-.sec h2{font-family:var(--mono);font-size:clamp(22px,3.4vw,30px);line-height:1.25;letter-spacing:-.01em;margin:10px 0 14px;text-wrap:balance;font-weight:700}
+.sec h2{font-family:var(--disp);font-size:clamp(23px,3.4vw,31px);line-height:1.22;letter-spacing:-.015em;margin:10px 0 14px;text-wrap:balance;font-weight:700}
 .sec .lede{color:var(--ink2);max-width:60ch;font-size:16px;margin:0 0 36px}
 .hr{border:0;border-top:1px solid var(--line);margin:0}
 .btn{display:inline-flex;align-items:center;gap:9px;border-radius:9px;padding:11px 20px;font-size:14.5px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
@@ -65,8 +70,8 @@ button{font:inherit;cursor:pointer}
 .nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .nav .in{display:flex;align-items:center;gap:26px;padding:13px 24px;max-width:1100px;margin:0 auto}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto}
-.logo .bx{width:28px;height:28px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:#fff;font:700 11px var(--mono)}
-.logo b{font-family:var(--mono);font-size:14px;letter-spacing:.03em}
+.logo .bx{width:29px;height:29px;border-radius:8px;background:var(--accent);display:grid;place-items:center;flex:none}
+.logo b{font-family:var(--disp);font-size:15px;letter-spacing:-.01em;font-weight:700}
 .nav a.lnk{text-decoration:none;font-size:13.5px;color:var(--ink2)}
 .nav a.lnk:hover{color:var(--ink)}
 @media (max-width:700px){.nav a.lnk{display:none}}
@@ -74,14 +79,10 @@ button{font:inherit;cursor:pointer}
 .hero{padding:84px 0 72px}
 .hero .in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:52px;align-items:center}
 @media (max-width:920px){.hero .in{grid-template-columns:1fr}}
-.hero h1{font-family:var(--mono);font-weight:700;font-size:clamp(30px,4.6vw,46px);line-height:1.14;letter-spacing:-.02em;margin:16px 0 18px;text-wrap:balance}
+.hero h1{font-family:var(--disp);font-weight:700;font-size:clamp(32px,4.8vw,50px);line-height:1.08;letter-spacing:-.025em;margin:16px 0 18px;text-wrap:balance}
 .hero h1 .hl{color:var(--accent)}
 .hero p.sub{font-size:17px;color:var(--ink2);max-width:52ch;margin:0 0 30px}
 .cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.helm{display:flex;align-items:center;gap:10px;margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 14px;font-family:var(--mono);font-size:12.5px;color:var(--ink2);max-width:100%;overflow-x:auto}
-.helm .d{color:var(--accent)}
-.helm button{border:0;background:none;color:var(--ink3);padding:2px}
-.helm button:hover{color:var(--ink)}
 /* terminal — deliberately dark in both themes */
 .term{background:var(--term);border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;color:var(--term-ink)}
 .term .bar{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
@@ -131,7 +132,7 @@ button{font:inherit;cursor:pointer}
 @media (max-width:860px){.layers{grid-template-columns:1fr}}
 .layer{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;box-shadow:var(--shadow)}
 .layer .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;font-weight:700;color:var(--accent)}
-.layer h3{font-family:var(--mono);font-size:19px;margin:8px 0 8px;letter-spacing:-.01em}
+.layer h3{font-family:var(--disp);font-size:19.5px;margin:8px 0 8px;letter-spacing:-.015em;font-weight:600}
 .layer p{color:var(--ink2);font-size:14px;margin:0 0 18px}
 .layer ul{margin:0 0 20px;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
 .layer li{display:flex;gap:10px;font-size:13.5px;color:var(--ink2)}
@@ -196,7 +197,7 @@ button{font:inherit;cursor:pointer}
 /* ============ cta / footer ============ */
 .ctaband{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ctaband .in{max-width:1100px;margin:0 auto;padding:66px 24px;text-align:center}
-.ctaband h2{font-family:var(--mono);font-size:clamp(22px,3.2vw,30px);margin:0 0 12px;letter-spacing:-.01em;text-wrap:balance}
+.ctaband h2{font-family:var(--disp);font-size:clamp(23px,3.2vw,31px);margin:0 0 12px;letter-spacing:-.015em;text-wrap:balance}
 .ctaband p{color:var(--ink2);margin:0 0 26px}
 footer{padding:34px 0 44px;color:var(--ink3);font-size:12.5px}
 footer .in{display:flex;gap:18px;align-items:center;flex-wrap:wrap;max-width:1100px;margin:0 auto;padding:0 24px}
@@ -210,12 +211,13 @@ footer .sp{flex:1}
 <body>
 
 <nav class="nav"><div class="in">
-  <a class="logo" href="#"><span class="bx">GC</span><b>GroundControl</b></a>
+  <a class="logo" href="#"><span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M8 24a16 16 0 0 1 16-16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 16.5A8.5 8.5 0 0 1 16.5 8" stroke="rgba(255,255,255,.55)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#fff"/><circle cx="24" cy="8" r="2.2" fill="#fff"/></svg></span><b>GroundControl</b></a>
   <a class="lnk" href="#problem">Why</a>
   <a class="lnk" href="#product">Product</a>
   <a class="lnk" href="#how">How it works</a>
   <a class="lnk" href="#pricing">Pricing</a>
   <a class="lnk" href="#faq">FAQ</a>
+  <a class="lnk" href="tower-live.html" style="font-weight:600;color:var(--ink)">Sign in</a>
   <a class="btn pri" href="app.html" style="padding:8px 16px;font-size:13px">Open live demo</a>
 </div></nav>
 
@@ -225,12 +227,10 @@ footer .sp{flex:1}
     <h1>Control every AI agent before it touches <span class="hl">production</span>.</h1>
     <p class="sub">GroundControl is the identity and policy layer for AI agents. Every action from every agent — Claude Code, LangGraph, CrewAI, your internal bots — flows through one gate: risk-scored, policy-checked, human-approved when it matters, and recorded in a tamper-evident audit chain.</p>
     <div class="cta">
-      <a class="btn pri" href="app.html">Open the live demo</a>
-      <a class="btn" href="#how">How it works</a>
+      <a class="btn pri" href="tower-live.html">Start free — create your company</a>
+      <a class="btn" href="app.html">Watch the live demo</a>
     </div>
-    <div class="helm"><span class="d">$</span><span id="helmcmd">helm install groundcontrol gc/groundcontrol -n groundcontrol --create-namespace</span>
-      <button id="copyhelm" title="Copy" aria-label="Copy install command"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg></button>
-    </div>
+    <p style="margin:14px 0 0;font-size:12.5px;color:var(--ink3)">14-day pilot · no card · your agents connect with one command</p>
   </div>
   <div>
     <div class="term" id="term">
@@ -283,7 +283,7 @@ footer .sp{flex:1}
     <div class="layer">
       <span class="tag">LAYER 02 — RUN <span style="background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;font-size:9.5px">ON THE ROADMAP</span></span>
       <h3>The Agent Sandbox fleet manager</h3>
-      <p><b>Coming soon — we're building this with our design partners.</b> On the new Kubernetes <b>Agent Sandbox</b> API from SIG Apps: a declarative runtime for stateful agents, managed like any other workload.</p>
+      <p><b>Coming soon — in active development.</b> On the new Kubernetes <b>Agent Sandbox</b> API from SIG Apps: a declarative runtime for stateful agents, managed like any other workload.</p>
       <ul>
         <li>gVisor-isolated sandboxes from templates — Python tools, browser use, code execution.</li>
         <li>Warm pools to kill cold starts; scale-to-zero to kill the idle bill.</li>
@@ -355,7 +355,7 @@ DROP customer record cus_4813
 <section class="sec" id="pricing"><div class="wrap">
   <span class="eyebrow">Pricing</span>
   <h2>Start with a free pilot. Scale when the agents do.</h2>
-  <p class="lede">Every plan starts with a <b>free 14-day pilot</b> — we set up the gate with you on a real workflow. Early teams: we're taking <b>design partners</b> — hands-on onboarding and lifetime founding pricing in exchange for honest feedback.</p>
+  <p class="lede">Every plan starts with a <b>free 14-day pilot</b> — create your company, connect an agent, and try the full product on a real workflow. Upgrade in-app when you're ready; cancel anytime.</p>
   <div class="plans">
     <div class="plan"><span class="nm">Starter</span><div class="pr">$199<small>/mo</small></div><div class="for">First agents, small teams</div>
       <ul><li>MCP gateway + policy engine</li><li>Approval queue &amp; live console</li><li>3 agents · 30-day audit retention</li><li>Email support</li></ul>
@@ -365,7 +365,7 @@ DROP customer record cus_4813
       <a class="btn" href="tower-live.html">Start free pilot</a></div>
     <div class="plan hot"><span class="nm">Business</span><div class="pr">$1,499<small>/mo</small></div><div class="for">Agents in production</div>
       <ul><li>Everything in Team</li><li>Unlimited agents &amp; policies</li><li>Compliance exports · 1-yr retention</li><li>SSO/SAML · priority support</li></ul>
-      <a class="btn pri" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20design%20partner">Become a design partner</a></div>
+      <a class="btn pri" href="tower-live.html">Start free pilot</a></div>
     <div class="plan"><span class="nm">Enterprise</span><div class="pr">Custom<small></small></div><div class="for">Regulated &amp; large orgs</div>
       <ul><li>Self-hosted or dedicated cloud</li><li>Audit-chain attestations</li><li>Custom integrations &amp; SLAs</li><li>Security review support</li></ul>
       <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20Enterprise">Contact</a></div>
@@ -382,22 +382,23 @@ DROP customer record cus_4813
     <details><summary>How is this different from K8sGPT, kagent, or Botkube?</summary><div class="a">Those tools <em>are</em> agents — they diagnose and act. GroundControl is the layer that governs them (any of them, together): what they may do, what needs sign-off, and what actually happened. It's complementary — the demo cluster runs K8sGPT and a kagent agent behind the gate.</div></details>
     <details><summary>What does it add to plain RBAC?</summary><div class="a">RBAC is binary and identity-shaped: a ServiceAccount can delete deployments or it can't. Agents need the middle: "can propose, human decides, everything recorded with the agent's reasoning." That middle — plus the approval queue, trust levels, and the flight recorder — is GroundControl.</div></details>
     <details><summary>What's the performance cost?</summary><div class="a">Policy evaluation is in-memory and adds double-digit milliseconds to gated actions (the demo shows real gate latency per action). Auto-cleared reads are effectively free; only held actions wait, which is exactly the point.</div></details>
-    <details><summary>Is this production software?</summary><div class="a">GroundControl is a young product, and this site's demo runs against a <em>simulated</em> cluster so you can try every workflow without credentials. Early teams get white-glove onboarding as design partners — we build the roadmap from what your agents actually need gated.</div></details>
+    <details><summary>Is this production software?</summary><div class="a">The gate, approvals, Slack notifications, audit chain, and multi-tenant isolation are live today — sign in and connect a real agent in minutes. This site's <em>demo</em> runs against a simulated cluster so you can try every workflow without credentials first. Early teams get hands-on onboarding from the founder.</div></details>
   </div>
 </div></section>
 
 <div class="ctaband"><div class="in">
   <h2>Stop hoping your agents behave.<br>Start clearing them for takeoff.</h2>
-  <p>The full console — clearance queue, risk scores, flight recorder, policies — is live in your browser. No cluster, no signup. Running agents in production? We'll onboard you personally.</p>
+  <p>Create your company, connect an agent with one command, and hold the clearance on its very next action. Free for 14 days — or explore the simulated demo first, no signup.</p>
   <div class="cta" style="justify-content:center">
-    <a class="btn pri" href="app.html">Open the live demo</a>
-    <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=GroundControl%20design%20partner">Become a design partner</a>
+    <a class="btn pri" href="tower-live.html">Start free pilot</a>
+    <a class="btn" href="app.html">Open the live demo</a>
   </div>
 </div></div>
 
 <footer><div class="in">
   <span>© 2026 GroundControl · All rights reserved</span>
   <span class="sp"></span>
+  <a href="tower-live.html">Sign in</a>
   <a href="app.html">Live demo</a>
   <a href="#product">Product</a>
   <a href="https://kubernetes.io/blog/2026/03/20/running-agents-on-kubernetes-with-agent-sandbox/">Agent Sandbox</a>
@@ -469,13 +470,6 @@ if(REDUCED){
 }else{
   scenario();
 }
-/* copy helm */
-document.getElementById("copyhelm").onclick=async()=>{
-  try{await navigator.clipboard.writeText(document.getElementById("helmcmd").textContent);
-    document.getElementById("copyhelm").style.color="var(--ok)";
-    setTimeout(()=>document.getElementById("copyhelm").style.color="",1200);
-  }catch(e){/* clipboard blocked — no-op */}
-};
 </script>
 </body>
 </html>
