@@ -3,9 +3,10 @@
   "version": "0.3.0",
   "description": "Ephor gate — identity & policy layer for AI agents. MCP gateway (stdio + hosted HTTP) with risk scoring, human approvals, and a tamper-evident audit chain.",
   "type": "module",
-  "main": "gateway.js",
+  "main": "gateway-http.js",
   "scripts": {
-    "start": "node gateway.js",
+    "start": "node gateway-http.js",
+    "stdio": "node gateway.js",
     "hosted": "node gateway-http.js",
     "demo": "node demo-agent-v2.js",
     "test:http": "node test-http.js"
