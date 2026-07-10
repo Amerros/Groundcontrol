@@ -466,6 +466,12 @@ DROP customer record cus_4813
 
 <script>
 "use strict";
+/* Safety net: when Supabase falls back to the Site URL, auth tokens from
+   invite / magic-link / recovery emails land HERE. Forward them to the
+   console, which knows what to do with them. */
+if(/access_token=|type=invite|type=magiclink|type=recovery|error_description=/.test(location.hash)){
+  location.replace("tower-live.html"+location.hash);
+}
 /* ---------- hero: the clearance moment ---------- */
 const scr=document.getElementById("scr");
 const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -1417,6 +1417,13 @@ function renderSetPassword(err){
 }
 async function boot(){
   const invited=/type=invite|type=recovery/.test(location.hash);
+  // Supabase reports expired/used links as #error=…&error_description=… — surface it.
+  let authErr=null;
+  if(location.hash.includes("error")&&location.hash.includes("error_description=")){
+    const h=new URLSearchParams(location.hash.slice(1));
+    authErr=(h.get("error_description")||h.get("error")||"sign-in link problem").replace(/\+/g," ");
+    history.replaceState(null,"",location.pathname);
+  }
   if(location.hash.length>1&&location.hash.includes("url=")){
     const h=new URLSearchParams(location.hash.slice(1));
     if(h.get("url")&&h.get("key")){
@@ -1429,12 +1436,12 @@ async function boot(){
   try{
     db=window.supabase.createClient(c.url,c.key);
     let{data:{session}}=await db.auth.getSession();
-    if(invited&&!session){ // the client consumes the invite tokens from the hash asynchronously
+    if((invited||location.hash.includes("access_token"))&&!session){ // the client consumes hash tokens asynchronously
       for(let i=0;i<10&&!session;i++){await new Promise(r=>setTimeout(r,400));({data:{session}}=await db.auth.getSession())}
     }
     if(session&&invited)renderSetPassword();
     else if(session)await afterAuth();
-    else renderAuth("login");
+    else renderAuth("login",authErr?("Your link didn't work: "+authErr+". Ask for a fresh invite, or sign in below if you already have a password."):undefined);
   }catch(e){renderProjectConfig("Connection failed: "+(e.message||e)+" — check the URL/key and that the schema is applied.")}
 }
 boot();
