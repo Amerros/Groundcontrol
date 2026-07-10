@@ -215,6 +215,7 @@ footer .sp{flex:1}
   <a class="lnk" href="#problem">Why</a>
   <a class="lnk" href="#product">Product</a>
   <a class="lnk" href="#how">How it works</a>
+  <a class="lnk" href="#security">Security</a>
   <a class="lnk" href="#pricing">Pricing</a>
   <a class="lnk" href="#faq">FAQ</a>
   <a class="lnk" href="tower-live.html" style="font-weight:600;color:var(--ink)">Sign in</a>
@@ -337,6 +338,35 @@ DROP customer record cus_4813
 
 <hr class="hr">
 
+<section class="sec" id="security"><div class="wrap">
+  <span class="eyebrow">Architecture · Security</span>
+  <h2>Your credentials never leave your infrastructure.</h2>
+  <p class="lede">The gateway runs inside <em>your</em> perimeter — on the laptop or server right next to your agents. Your tokens, keys, and kubeconfigs stay in your config files on your hardware, and execution goes straight from your gateway to your systems. We can't touch them, and neither can anyone who breaches us.</p>
+  <div class="layers">
+    <div class="layer">
+      <span class="tag">RUNS ON YOUR SIDE — THE DATA PLANE</span>
+      <h3>Where the work happens</h3>
+      <ul>
+        <li>The gateway process — launched with one command, next to your agents.</li>
+        <li>Every credential: GitHub tokens, AWS keys, database strings, kubeconfig. In your files, on your machines, never transmitted to us.</li>
+        <li>Execution — cleared actions hit your systems directly. Tool traffic never routes through our cloud.</li>
+      </ul>
+    </div>
+    <div class="layer">
+      <span class="tag">RUNS IN OUR CLOUD — THE CONTROL PLANE</span>
+      <h3>Where the decisions live</h3>
+      <ul>
+        <li>The Tower console, approval queue, Slack notifications, and policies.</li>
+        <li>The decision trail: what was proposed, what policy said, who approved — hash-chained, isolated per company by row-level security.</li>
+        <li>No credentials, no code, no direct access to your systems. Enterprise can self-host this half too.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="fnote">The same control-plane / data-plane split you already trust in GitLab runners, Buildkite agents, and Teleport — the sensitive half stays home.</p>
+</div></section>
+
+<hr class="hr">
+
 <section class="sec"><div class="wrap">
   <span class="eyebrow">Built for the paranoid (that's a compliment)</span>
   <h2>Everything you need to trust an autonomous system.</h2>
@@ -380,6 +410,7 @@ DROP customer record cus_4813
   <div class="faq" style="margin-top:26px">
     <details><summary>Doesn't a human gate defeat the point of autonomous agents?</summary><div class="a">No — it defines it. Reads and routine writes auto-clear in milliseconds; only actions you've marked risky wait for a human. Teams typically start guarded and promote agents to autonomous per-verb as trust builds. The gate is how you get <em>more</em> autonomy, safely, not less.</div></details>
     <details><summary>How is this different from K8sGPT, kagent, or Botkube?</summary><div class="a">Those tools <em>are</em> agents — they diagnose and act. GroundControl is the layer that governs them (any of them, together): what they may do, what needs sign-off, and what actually happened. It's complementary — the demo cluster runs K8sGPT and a kagent agent behind the gate.</div></details>
+    <details><summary>Do you get access to my credentials or my systems?</summary><div class="a">No — and not as a promise, as an architecture. The gateway runs on <em>your</em> infrastructure with your credentials in <em>your</em> config files; cleared actions execute directly from your gateway to your systems. Our control plane only receives the decision trail — the proposed action, the risk score, the policy verdict, who approved — so we can show you the queue and keep the tamper-evident audit chain. If our cloud were breached, there would be no keys to steal and no path into your clusters.</div></details>
     <details><summary>What does it add to plain RBAC?</summary><div class="a">RBAC is binary and identity-shaped: a ServiceAccount can delete deployments or it can't. Agents need the middle: "can propose, human decides, everything recorded with the agent's reasoning." That middle — plus the approval queue, trust levels, and the flight recorder — is GroundControl.</div></details>
     <details><summary>What's the performance cost?</summary><div class="a">Policy evaluation is in-memory and adds double-digit milliseconds to gated actions (the demo shows real gate latency per action). Auto-cleared reads are effectively free; only held actions wait, which is exactly the point.</div></details>
     <details><summary>Is this production software?</summary><div class="a">The gate, approvals, Slack notifications, audit chain, and multi-tenant isolation are live today — sign in and connect a real agent in minutes. This site's <em>demo</em> runs against a simulated cluster so you can try every workflow without credentials first. Early teams get hands-on onboarding from the founder.</div></details>
