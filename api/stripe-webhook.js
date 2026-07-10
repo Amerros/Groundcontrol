@@ -55,7 +55,16 @@ export async function POST(request) {
       const org_id = o.metadata?.org_id;
       if (org_id) {
         const patch = { plan_status: o.status };
-        if (o.metadata?.plan && ["active", "trialing"].includes(o.status)) patch.plan = o.metadata.plan;
+        // Plan switches made in the Billing Portal change the price but NOT the
+        // subscription metadata — derive the plan from the price id first.
+        const priceId = o.items?.data?.[0]?.price?.id;
+        const byPrice = {
+          [(process.env.STRIPE_PRICE_STARTER ?? "").trim()]: "starter",
+          [(process.env.STRIPE_PRICE_TEAM ?? "").trim()]: "team",
+          [(process.env.STRIPE_PRICE_BUSINESS ?? "").trim()]: "business",
+        };
+        const plan = byPrice[priceId] ?? o.metadata?.plan;
+        if (plan && ["active", "trialing"].includes(o.status)) patch.plan = plan;
         await db.from("orgs").update(patch).eq("id", org_id);
       }
       break;

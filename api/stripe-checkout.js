@@ -53,6 +53,14 @@ export async function POST(request) {
   }
 
   const origin = request.headers.get("origin") || `https://${request.headers.get("host")}`;
+
+  // Already subscribed? Never create a second subscription (double-billing) —
+  // send them to the Stripe Billing Portal to switch plans / cancel instead.
+  if (org.stripe_subscription_id && ["active", "trialing", "past_due"].includes(org.plan_status)) {
+    const portal = await stripe.billingPortal.sessions.create({ customer, return_url: `${origin}/tower-live.html?billing=success` });
+    return json({ url: portal.url });
+  }
+
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer,
