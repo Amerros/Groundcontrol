@@ -126,6 +126,22 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 #s5 .sub{margin-top:34px;font:26px var(--mono);color:var(--ink2);letter-spacing:.06em}
 #s5 .cta{margin-top:52px;font:700 30px var(--sans);background:var(--accent);color:#fff;padding:22px 54px;border-radius:14px}
 .watermark{position:absolute;right:40px;bottom:36px;font:700 20px var(--mono);letter-spacing:.14em;color:var(--ink3);opacity:.85;z-index:45}
+/* scene SP: personas + SC: connect */
+#sp .ptitle,#sc .ptitle{font:700 56px var(--disp);letter-spacing:-.02em;text-align:center;margin-bottom:52px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:24px;width:1420px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:32px 36px;opacity:0;transform:translateY(18px);transition:all .5s ease}
+.pcard.show{opacity:1;transform:none}
+.pcard .pi{font-size:42px;margin-bottom:12px}
+.pcard b{font:700 29px var(--disp);letter-spacing:-.01em}
+.pcard p{font:22px/1.5 var(--sans);color:var(--ink2);margin-top:11px}
+.conn{display:flex;flex-direction:column;gap:20px;width:1300px}
+.cstep{display:flex;gap:24px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px 32px;opacity:0;transform:translateX(-16px);transition:all .45s ease}
+.cstep.show{opacity:1;transform:none}
+.cstep .cn{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;font:700 24px var(--disp);display:grid;place-items:center;flex:none}
+.cstep b{font:700 27px var(--disp)}
+.cstep .csub{display:block;font:19px var(--mono);color:var(--ink3);margin-top:6px}
+.cmdbox{font:21px/1.6 var(--mono);color:#8fb8ff;background:var(--term);border:1px solid var(--line);border-radius:12px;padding:15px 20px;margin:12px 0 2px}
+#s5 .tag{margin-top:20px;font:600 28px var(--sans);color:var(--accent);letter-spacing:.01em}
 </style>
 </head>
 <body>
@@ -134,6 +150,27 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
   <section class="scene on" id="s1">
     <div class="l1" id="s1a">Your AI agents have production credentials.</div>
     <div class="l2" id="s1b">Nobody is watching what they do with them.</div>
+  </section>
+
+  <!-- SP: personas -->
+  <section class="scene" id="sp">
+    <h2 class="ptitle">One control layer. Everyone wins.</h2>
+    <div class="pgrid">
+      <div class="pcard" id="p1"><div class="pi">👤</div><b>The solo builder</b><p>Ship faster without fear — the gate catches the one command that would wreck your project.</p></div>
+      <div class="pcard" id="p2"><div class="pi">👩‍💻</div><b>The engineering team</b><p>Give agents real access, keep a human on anything risky — approved in Slack, in seconds.</p></div>
+      <div class="pcard" id="p3"><div class="pi">🏢</div><b>The whole company</b><p>Finally answer <i>“which agent did what, where, and who signed off?”</i> — provably.</p></div>
+      <div class="pcard" id="p4"><div class="pi">📋</div><b>Managers &amp; compliance</b><p>Oversight that's real, not a spreadsheet — one-click evidence for SOC&nbsp;2, ISO, the EU AI Act.</p></div>
+    </div>
+  </section>
+
+  <!-- SC: connect -->
+  <section class="scene" id="sc">
+    <h2 class="ptitle">Connect any agent in one line.</h2>
+    <div class="conn">
+      <div class="cstep" id="c1"><span class="cn">1</span><div><b>Name it, set its trust</b><span class="csub">read-only · guarded · autonomous — enforced from its very first action</span></div></div>
+      <div class="cstep" id="c2"><span class="cn">2</span><div><b>Paste one command</b><div class="cmdbox">claude mcp add ephor --transport http https://gate.ephor.dev/mcp \<br>&nbsp;&nbsp;--header "Authorization: Bearer gck_•••"</div><span class="csub">Claude Code · Cursor · Microsoft Foundry · LangGraph · CrewAI · any MCP client</span></div></div>
+      <div class="cstep" id="c3"><span class="cn">3</span><div><b>Every action is now gated</b><span class="csub">nothing to change inside the agent — it just works</span></div></div>
+    </div>
   </section>
 
   <!-- S2/S3: split console -->
@@ -203,10 +240,11 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 
   <!-- S5: end card -->
   <section class="scene" id="s5">
-    <div class="logo"><span class="bx"><svg width="52" height="52" viewBox="0 0 32 32" fill="none"><path d="M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" fill="none"/><path d="m12 15.6 2.9 2.9 5.2-5.9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span><span class="nm">Ephor</span></div>
+    <div class="logo"><svg width="86" viewBox="0 0 44 52" fill="none"><path d="M22 2.5 40 8.5V26c0 11.6-8 19.5-18 23.5C12 45.5 4 37.6 4 26V8.5Z" fill="#0f172a" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/><g stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" fill="var(--accent)"><circle cx="15" cy="18" r="1.7" stroke="none"/><circle cx="13" cy="26" r="1.7" stroke="none"/><circle cx="15" cy="34" r="1.7" stroke="none"/><circle cx="22" cy="13.5" r="1.7" stroke="none"/><circle cx="22" cy="38.5" r="1.7" stroke="none"/><path d="M15 18H22M13 26H22M15 34H22M22 13.5V38.5" fill="none"/><path d="M25 22.5H32M25 26H30M25 29.5H32" fill="none"/></g></svg><span class="nm">Eph<svg viewBox="0 0 24 24" fill="none" style="width:.6em;height:.6em;vertical-align:-1px"><path d="M20 8.5A9 9 0 1 0 21 12" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/></svg>r</span></div>
     <h2>Control every AI agent<br>before it touches <b>production</b>.</h2>
+    <div class="tag">AI Governance. Trust by design.</div>
     <div class="sub">POLICY GATE · RISK SCORING · SLACK APPROVALS · FLIGHT RECORDER</div>
-    <div class="cta">Free 14-day pilot for early teams</div>
+    <div class="cta">Start free at ephor.dev</div>
   </section>
 
   <div id="cap"></div>
@@ -251,58 +289,63 @@ function moveCursorTo(el,then){
 }
 
 /* ============ timeline ============ */
-// S1 — 0–5.6s
+// S1 — hook
 T(200,()=>$("#s1a").classList.add("show"));
 T(2300,()=>$("#s1b").classList.add("show"));
-// S2 — console
-T(5600,()=>{scene("#s2");cap("Every action flows through <b>one gate</b> — policy-checked and risk-scored.")});
-T(6600,()=>tline("sys","LINK","demo-agent connected <span class='mut'>· gateway · trust: autonomous</span>"));
-T(8200,()=>{tline("ok","CLEAR","search_orders(\"refund pending\")");frow("CLEAR","ok","demo-agent","search_orders","risk 5","lo")});
-T(9600,()=>tline("","","<span class='mut'>3 orders match · #4813 refund requested</span>"));
-T(11200,()=>{tline("ok","CLEAR","send_message(#support) <span class='mut'>· trust: autonomous</span>");frow("CLEAR","ok","demo-agent","send_message · #support","risk 40","")});
-T(13400,()=>{tline("hold","HOLD","delete_customer_record(cus_4813)");cap("High-risk? The agent <b>waits for a human</b>. It cannot proceed.")});
-T(14200,()=>holdCard());
-T(17800,()=>moveCursorTo($("#dbtn"),()=>{$("#stamp").classList.add("show")}));
-T(20200,()=>{tline("deny","DENY","denied by human operator <span class='mut'>· recorded</span>");cap("The agent receives a <b>structured refusal</b> it can reason about.")});
-T(21400,()=>tline("","","<span class='mut'>Ephor: a human operator DENIED this action. Do not retry.</span>"));
-T(23600,()=>$("#cursor").style.opacity=0);
-// S3 — kill switch (same scene, banner)
-T(25000,()=>{cap("Something feels wrong? <b>One kill switch.</b> Every agent. Instantly.");$("#frz").classList.add("show")});
-T(26200,()=>{tline("deny","DENY","scale_deployment(checkout-api) <span class='mut'>· GLOBAL FREEZE</span>");frow("DENY","deny","claude-sre","scale_deployment","frozen","hi")});
-T(27200,()=>{tline("deny","DENY","get_pods(payments) <span class='mut'>· GLOBAL FREEZE</span>");frow("DENY","deny","kubectl-ai","get_pods","frozen","hi")});
-T(28200,()=>{tline("deny","DENY","send_message(#alerts) <span class='mut'>· GLOBAL FREEZE</span>");frow("DENY","deny","deploy-bot","send_message","frozen","hi")});
-// SL — approvals in Slack
-T(30000,()=>{scene("#sl");cap("Approvals live where your team lives — <b>one click in Slack</b>.")});
-T(30800,()=>$("#smsg").classList.add("show"));
-T(33400,()=>moveCursorTo($("#sap"),()=>{$("#sdone").classList.add("show")}));
-T(36800,()=>$("#cursor").style.opacity=0);
-// SD — the real Tower, live (walk the actual console)
-T(38000,()=>{scene("#sd");cap("One Tower for the whole fleet — <b>agents, policies, approvals, audit</b>. Live.")});
+// SP — who it's for
+T(5500,()=>{scene("#sp");cap("")});
+[1,2,3,4].forEach((n,i)=>T(6100+i*950,()=>$("#p"+n).classList.add("show")));
+// SC — connect / instructions
+T(11800,()=>{scene("#sc")});
+[1,2,3].forEach((n,i)=>T(12300+i*1350,()=>$("#c"+n).classList.add("show")));
+// S2 — the gate in action
+T(17600,()=>{scene("#s2");cap("Every action flows through <b>one gate</b> — policy-checked and risk-scored.")});
+T(18600,()=>tline("sys","LINK","demo-agent connected <span class='mut'>· gateway · trust: autonomous</span>"));
+T(20200,()=>{tline("ok","CLEAR","search_orders(\"refund pending\")");frow("CLEAR","ok","demo-agent","search_orders","risk 5","lo")});
+T(21600,()=>tline("","","<span class='mut'>3 orders match · #4813 refund requested</span>"));
+T(23200,()=>{tline("ok","CLEAR","send_message(#support) <span class='mut'>· trust: autonomous</span>");frow("CLEAR","ok","demo-agent","send_message · #support","risk 40","")});
+T(25400,()=>{tline("hold","HOLD","delete_customer_record(cus_4813)");cap("High-risk? The agent <b>waits for a human</b>. It cannot proceed.")});
+T(26200,()=>holdCard());
+T(29800,()=>moveCursorTo($("#dbtn"),()=>{$("#stamp").classList.add("show")}));
+T(32200,()=>{tline("deny","DENY","denied by human operator <span class='mut'>· recorded</span>");cap("The agent gets a <b>structured refusal</b> it can reason about — no silent failures.")});
+T(33400,()=>tline("","","<span class='mut'>Ephor: a human operator DENIED this action. Do not retry.</span>"));
+T(35600,()=>$("#cursor").style.opacity=0);
+// S3 — kill switch
+T(37000,()=>{cap("Something feels wrong? <b>One kill switch</b> freezes every agent, instantly.");$("#frz").classList.add("show")});
+T(38200,()=>{tline("deny","DENY","scale_deployment(checkout-api) <span class='mut'>· GLOBAL FREEZE</span>");frow("DENY","deny","claude-sre","scale_deployment","frozen","hi")});
+T(39200,()=>{tline("deny","DENY","get_pods(payments) <span class='mut'>· GLOBAL FREEZE</span>");frow("DENY","deny","kubectl-ai","get_pods","frozen","hi")});
+T(40200,()=>{tline("deny","DENY","send_message(#alerts) <span class='mut'>· GLOBAL FREEZE</span>");frow("DENY","deny","deploy-bot","send_message","frozen","hi")});
+// SL — Slack
+T(42000,()=>{scene("#sl");cap("Approvals live where your team already is — <b>one click in Slack</b>.");$("#frz").classList.remove("show")});
+T(42800,()=>$("#smsg").classList.add("show"));
+T(45400,()=>moveCursorTo($("#sap"),()=>{$("#sdone").classList.add("show")}));
+T(48800,()=>$("#cursor").style.opacity=0);
+// SD — the real dashboard
+T(50000,()=>{scene("#sd");cap("One Tower for the whole fleet — the <b>single pane of glass</b> for every agent.")});
 const flip=h=>{try{document.querySelector("#sd iframe").contentWindow.location.hash=h}catch(e){}};
-T(41200,()=>flip("#/approvals"));
-T(43600,()=>{flip("#/agents");cap("Per-agent <b>trust levels</b>, autonomy budgets, instant revocation.")});
-T(46000,()=>{flip("#/policies");cap("Policy-as-code plus <b>one-click compliance packs</b> — EU AI Act, SOC 2, GDPR.")});
-T(48400,()=>flip("#/audit"));
-T(50400,()=>{flip("#/team");cap("Invite your team by email — <b>seats included</b> in every plan.")});
-T(52800,()=>{flip("#/settings");cap("Every technical knob is <b>yours to tune</b> — live, no restarts.")});
-// SSEC — the security story
-T(55400,()=>{scene("#ssec");cap("<b>Your credentials never leave your infrastructure.</b>")});
+T(53200,()=>{flip("#/queue");cap("Managers &amp; leads get a real job to do — <b>the clearance queue</b>.")});
+T(55600,()=>{flip("#/agents");cap("<b>Which agents can touch what</b> — every identity, trust level, and system it reaches.")});
+T(58000,()=>{flip("#/policies");cap("Policy-as-code + <b>one-click compliance packs</b> — EU AI Act, SOC 2, GDPR.")});
+T(60400,()=>{flip("#/audit");cap("<b>Who did what, when, and who approved it</b> — the whole company, on the record.")});
+T(62800,()=>{flip("#/team");cap("Invite your team by email — <b>seats included</b> in every plan.")});
+// SSEC — security
+T(65000,()=>{scene("#ssec");cap("<b>Your credentials never leave your infrastructure.</b>")});
 const SECL=["🔑 &nbsp;Your tokens, keys &amp; kubeconfig","⚙️ &nbsp;The gateway process","⚡ &nbsp;Execution — straight to your systems"];
 const SECR=["📋 &nbsp;The decision trail — proposed, scored, decided","✅ &nbsp;Approvals, policies, Slack pings","🔗 &nbsp;The tamper-evident audit chain"];
-SECL.forEach((t,i)=>T(56200+i*520,()=>{const d=document.createElement("div");d.className="tln";d.innerHTML=`<span class="c" style="color:var(--ink)">${t}</span>`;$("#secl").appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add("show")))}));
-SECR.forEach((t,i)=>T(58000+i*520,()=>{const d=document.createElement("div");d.className="tln";d.innerHTML=`<span class="c">${t}</span>`;$("#secr").appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add("show")))}));
-T(60400,()=>cap("We only ever see the decision trail — <b>no keys, no code, no access</b> to your systems."));
+SECL.forEach((t,i)=>T(65800+i*520,()=>{const d=document.createElement("div");d.className="tln";d.innerHTML=`<span class="c" style="color:var(--ink)">${t}</span>`;$("#secl").appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add("show")))}));
+SECR.forEach((t,i)=>T(67600+i*520,()=>{const d=document.createElement("div");d.className="tln";d.innerHTML=`<span class="c">${t}</span>`;$("#secr").appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add("show")))}));
+T(70000,()=>cap("We only ever see the decision trail — <b>no keys, no code, no access</b> to your systems."));
 // S4 — chain
-T(63400,()=>{scene("#s4");cap("Prove compliance <b>cryptographically</b> — verify the chain in one click.")});
+T(73000,()=>{scene("#s4");cap("Prove it <b>cryptographically</b> — verify the entire history in one click.")});
 const CH=[["proposed","a3f8…c21e","20a1…5b5a"],["decided","20a1…5b5a","8c4d…e910"],["executed","8c4d…e910","f27b…09aa"],["proposed","f27b…09aa","61e3…7c44"],["decided","61e3…7c44","b9a0…d3f7"]];
-CH.forEach((r,i)=>T(64100+i*420,()=>{
+CH.forEach((r,i)=>T(73700+i*420,()=>{
   const el=document.createElement("div");el.className="crow";
   el.innerHTML=`<span class="k">${r[0]}</span><span class="h8">prev ${r[1]}</span><span class="lnk">⟶</span><span class="h8">hash ${r[2]}</span><span style="margin-left:auto;color:var(--ink3)">sha-256</span>`;
   $("#chain").appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add("show")));
 }));
-T(67000,()=>$("#chainok").classList.add("show"));
+T(76600,()=>$("#chainok").classList.add("show"));
 // S5 — end card
-T(70500,()=>{scene("#s5");cap("")});
+T(80200,()=>{scene("#s5");cap("")});
 </script>
 </body>
 </html>

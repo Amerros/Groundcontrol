@@ -15,7 +15,7 @@ const ctx = await browser.newContext({
 });
 const page = await ctx.newPage();
 await page.goto("file:///C:/Users/amerr/groundcontrol/demo/demo-video.html");
-await page.waitForTimeout(78000);
+await page.waitForTimeout(88000);
 const video = page.video();
 await ctx.close();
 const webm = await video.path();
