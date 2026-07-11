@@ -1,4 +1,4 @@
-# Ephor
+,  (optional — where the contact form emails land; defaults to hello@ephor.dev)# Ephor
 
 **The identity and policy layer for AI agents.** Point any MCP agent at the gateway and every action it takes — on Kubernetes, GitHub, AWS, databases, Slack, Stripe, anything with an MCP server — is risk-scored, policy-checked, human-approved when it matters, and recorded in a tamper-evident audit chain.
 

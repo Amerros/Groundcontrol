@@ -1224,7 +1224,7 @@ const PAGES={
   <p class="pgsub">Isolated runtimes for stateful agents, on the Kubernetes <b>Agent Sandbox</b> API — gVisor isolation, warm pools, scale-to-zero.</p>
   <div class="card"><div class="empty" style="padding:56px 20px"><b>On the roadmap</b>
     Sandbox orchestration is in active development — sandboxed agents will inherit your gate policies automatically, so run and govern stay one object model.<br><br>
-    <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=Ephor%20sandboxes">Tell us what you'd run in it →</a></div></div>`;
+    <a class="btn" href="mailto:hello@ephor.dev?subject=Ephor%20sandboxes">Tell us what you'd run in it →</a></div></div>`;
  }},
  billing:{t:"Plan & billing",icon:"card",render(el){
   const plan=state.orgRow?.plan||"trial";
@@ -1260,7 +1260,7 @@ const PAGES={
       <div style="font-size:12.5px;color:var(--ink2);margin:6px 0 12px">${label[p][1]}</div>
       <button class="btn sm ${p==="business"?"pri":""}" data-up="${p}">Upgrade to ${label[p][0]}</button>
     </div>`).join("")}
-  </div></div></div>`:`<div class="card mt"><div class="bd" style="font-size:13px;color:var(--ink2)">You're on the top self-serve plan — <a href="mailto:a.merrout2000@gmail.com?subject=Ephor%20Enterprise" style="color:var(--accent)">talk to us about Enterprise</a>.</div></div>`}
+  </div></div></div>`:`<div class="card mt"><div class="bd" style="font-size:13px;color:var(--ink2)">You're on the top self-serve plan — <a href="mailto:hello@ephor.dev?subject=Ephor%20Enterprise" style="color:var(--accent)">talk to us about Enterprise</a>.</div></div>`}
   <div class="card mt"><div class="hd"><h3>Gateway binding</h3></div><div class="bd">
     <div style="font-size:12.5px;color:var(--ink2);margin-bottom:8px">Your gateway stamps this org on every action — set it in <span class="mono">gate/.env</span>:</div>
     <div class="arow"><span class="cmd" style="flex:1">GC_ORG_ID=${esc(state.org||"")}</span><button class="btn sm" id="cporg">Copy</button></div>

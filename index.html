@@ -221,6 +221,24 @@ button{font:inherit;cursor:pointer}
 .billtoggle .bt .save{font-size:11px;font-weight:700;color:var(--ok);margin-left:5px}
 .billtoggle .bt.on .save{color:#fff}
 .psave{font-size:12px;color:var(--ok);font-weight:600;margin:-8px 0 6px;min-height:0}
+/* contact */
+.contact-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:820px){.contact-grid{grid-template-columns:1fr}}
+.cform{display:flex;flex-direction:column;gap:14px;position:relative}
+.cform label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
+.cform .opt{font-weight:400;color:var(--ink3)}
+.cform input,.cform textarea{font:inherit;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 12px;outline:0;resize:vertical}
+.cform input:focus,.cform textarea:focus{border-color:var(--accent)}
+.cform .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:520px){.cform .row2{grid-template-columns:1fr}}
+.cform .btn{align-self:flex-start;margin-top:2px}
+.cmsg{font-size:13px;font-weight:600;min-height:0}
+.cmsg.ok{color:var(--ok)}.cmsg.err{color:var(--bad)}
+.cside{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px;display:flex;flex-direction:column;gap:16px}
+.cside .crow{display:flex;flex-direction:column;gap:3px}
+.cside .ck{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.cside a{font-size:14.5px;font-weight:600;color:var(--accent);text-decoration:none}
+.cside a:hover{text-decoration:underline}
 /* ============ faq ============ */
 .faq{max-width:760px}
 .faq details{border-bottom:1px solid var(--line);padding:4px 0}
@@ -252,6 +270,7 @@ footer .sp{flex:1}
   <a class="lnk" href="#how">How it works</a>
   <a class="lnk" href="#security">Security</a>
   <a class="lnk" href="#pricing">Pricing</a>
+  <a class="lnk" href="#contact">Contact</a>
   <a class="lnk" href="#faq">FAQ</a>
   <a class="lnk signin" href="tower-live.html" style="font-weight:600;color:var(--ink)">Sign in</a>
   <a class="btn pri" href="app.html" style="padding:8px 16px;font-size:13px">Open live demo</a>
@@ -436,7 +455,7 @@ DROP customer record cus_4813
       <a class="btn pri" href="tower-live.html">Start free pilot</a></div>
     <div class="plan"><span class="nm">Enterprise</span><div class="pr">Custom<small></small></div><div class="for">Regulated &amp; large orgs</div>
       <ul><li>Self-hosted or dedicated cloud</li><li>Audit-chain attestations</li><li>Custom integrations &amp; SLAs</li><li>Security review support</li></ul>
-      <a class="btn" href="mailto:a.merrout2000@gmail.com?subject=Ephor%20Enterprise">Contact</a></div>
+      <a class="btn" href="#contact">Contact us</a></div>
   </div>
 </div></section>
 
@@ -464,13 +483,40 @@ DROP customer record cus_4813
   </div>
 </div></div>
 
+<hr class="hr">
+
+<section class="sec" id="contact"><div class="wrap">
+  <span class="eyebrow">Contact</span>
+  <h2>Talk to us.</h2>
+  <p class="lede">Enterprise needs, a security review, a question, or just want a hand getting set up? Send a note — it reaches the founder directly, usually answered same day.</p>
+  <div class="contact-grid">
+    <form id="contactForm" class="cform" novalidate>
+      <div class="row2">
+        <label>Name<input type="text" name="name" autocomplete="name" required></label>
+        <label>Work email<input type="email" name="email" autocomplete="email" placeholder="you@company.com" required></label>
+      </div>
+      <label>Company <span class="opt">(optional)</span><input type="text" name="company" autocomplete="organization"></label>
+      <label>How can we help?<textarea name="message" rows="4" required placeholder="Tell us what you're building and where agents touch production…"></textarea></label>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+      <button class="btn pri" type="submit" id="cbtn">Send message</button>
+      <div class="cmsg" id="cmsg" role="status"></div>
+    </form>
+    <aside class="cside">
+      <div class="crow"><span class="ck">Email</span><a href="mailto:hello@ephor.dev">hello@ephor.dev</a></div>
+      <div class="crow"><span class="ck">Sales &amp; Enterprise</span><a href="mailto:hello@ephor.dev?subject=Ephor%20Enterprise">Book a walkthrough</a></div>
+      <div class="crow"><span class="ck">Try it now</span><a href="tower-live.html">Start a free pilot →</a></div>
+      <div class="crow"><span class="ck">See it live</span><a href="app.html">Open the demo console →</a></div>
+    </aside>
+  </div>
+</div></section>
+
 <footer><div class="in">
   <span>© 2026 Ephor · All rights reserved</span>
   <span class="sp"></span>
+  <a href="#contact">Contact</a>
   <a href="tower-live.html">Sign in</a>
   <a href="app.html">Live demo</a>
   <a href="#product">Product</a>
-  <a href="https://kubernetes.io/blog/2026/03/20/running-agents-on-kubernetes-with-agent-sandbox/">Agent Sandbox</a>
 </div></footer>
 
 <script>
@@ -486,6 +532,24 @@ DROP customer record cus_4813
     document.querySelectorAll("#pricing .psave").forEach(s=>s.textContent=yr?s.dataset.s:"");
   };
   m.onclick=()=>set(false);y.onclick=()=>set(true);
+})();
+/* contact form → /api/contact (Resend) */
+(function(){
+  const f=document.getElementById("contactForm");if(!f)return;
+  const btn=document.getElementById("cbtn"),msg=document.getElementById("cmsg");
+  f.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const d=Object.fromEntries(new FormData(f).entries());
+    if(!d.email||!d.message){msg.className="cmsg err";msg.textContent="Add your email and a message.";return}
+    btn.disabled=true;btn.textContent="Sending…";msg.textContent="";msg.className="cmsg";
+    try{
+      const r=await fetch("/api/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});
+      const j=await r.json().catch(()=>({}));
+      if(j.ok){f.reset();msg.className="cmsg ok";msg.textContent="Thanks — we'll be in touch shortly.";}
+      else{msg.className="cmsg err";msg.textContent=j.error||"Something went wrong — email hello@ephor.dev directly.";}
+    }catch(err){msg.className="cmsg err";msg.textContent="Couldn't send — email hello@ephor.dev directly.";}
+    btn.disabled=false;btn.textContent="Send message";
+  });
 })();
 /* Safety net: when Supabase falls back to the Site URL, auth tokens from
    invite / magic-link / recovery emails land HERE. Forward them to the
