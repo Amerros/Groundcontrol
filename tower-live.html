@@ -1234,7 +1234,7 @@ const PAGES={
   const ups=PLAN_ORDER.slice(PLAN_ORDER.indexOf(plan)+1).filter(p=>["starter","team","business"].includes(p));
   // monthly + discounted annual (~37–44% off vs 12× monthly)
   const PRICE={starter:199,team:499,business:1499};
-  const YEARLY={starter:1500,team:3500,business:10000};
+  const YEARLY={starter:1499,team:3499,business:9999};
   const iv=state.billInterval||"month";
   const priceStr=p=>iv==="year"?`$${YEARLY[p].toLocaleString("en-US")}/yr`:`$${PRICE[p]}/mo`;
   const label={starter:["Starter","3 agents · 30-day retention"],team:["Team","10 agents · 90-day retention · Slack approvals"],business:["Business","Unlimited agents · 1-year retention"]};
