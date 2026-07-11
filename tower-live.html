@@ -751,10 +751,15 @@ const rndToken=()=>{const b=new Uint8Array(24);crypto.getRandomValues(b);return"
 // customer's wizard pre-fills it. Empty → the wizard asks for a host.
 const GATE_HOST="https://groundcontrol-production-35cf.up.railway.app";
 function openWizard(){
-  const w={step:1,name:"my-agent-"+Math.floor(Math.random()*900+100),trust:state.orgRow?.settings?.default_trust||"guarded",mode:"remote",systems:new Set(["github"]),client:"claude-code",token:null,host:localStorage.getItem("gc-host")||GATE_HOST||"",openedAt:new Date().toISOString()};
+  const w={step:1,name:"my-agent-"+Math.floor(Math.random()*900+100),trust:state.orgRow?.settings?.default_trust||"guarded",mode:"remote",systems:new Set(["github"]),client:"claude-code",token:null,host:localStorage.getItem("gc-host")||GATE_HOST||"",openedAt:new Date().toISOString(),created:false,preexisting:false,connected:false};
   const root=document.createElement("div");root.className="ovl";document.body.appendChild(root);
   state.modal=true;
-  const close=()=>{clearInterval(wizPoll);wizPoll=null;root.remove();state.modal=false;renderAll()};
+  const close=()=>{clearInterval(wizPoll);wizPoll=null;root.remove();state.modal=false;
+    if(w.created&&!w.preexisting&&!w.connected&&w.step<3){(async()=>{
+      const{count}=await db.from("actions").select("id",{count:"exact",head:true}).eq("agent_id",w.name);
+      if(!count){await db.from("agents").delete().eq("id",w.name);toast("ok","Draft agent removed",w.name+" was never connected");await fetchAll()}
+      renderAll();
+    })()}else renderAll()};
   root.addEventListener("click",e=>{if(e.target===root)close()});
 
   const gwConfig=()=>JSON.stringify({agent:{id:w.name,ns:"default"},builtin:{kubectl:{enabled:true,dryRun:true}},upstreams:[...w.systems].map(id=>{const e=catById(id);return{name:e.id,enabled:true,command:e.command,args:e.args,env:e.env}}),riskOverrides:{}},null,2);
@@ -812,8 +817,11 @@ function openWizard(){
         const row={id:w.name,name:w.name,kind:"MCP agent",ns:"default",trust:w.trust,status:"active",org_id:state.org,
           conn:w.mode==="remote"?"Ephor (hosted)":"Ephor gateway"};
         if(w.mode==="remote"){w.token=rndToken();row.token=w.token;}
+        const{data:ex}=await db.from("agents").select("id").eq("id",w.name).maybeSingle();
+        w.preexisting=!!ex;
         const{error}=await db.from("agents").upsert(row,{onConflict:"id"});
         if(error){toast("bad","Couldn't create agent",error.message);return}
+        w.created=true;
         toast("ok","Agent created",`${w.name} · ${w.trust} · ${w.mode}`);
         w.step=2;draw();
       };
@@ -862,7 +870,7 @@ function openWizard(){
     wizPoll=setInterval(async()=>{
       const{data}=await db.from("actions").select("id,cmd").eq("agent_id",w.name).gte("ts",w.openedAt).limit(1);
       if(data&&data.length){
-        clearInterval(wizPoll);wizPoll=null;
+        clearInterval(wizPoll);wizPoll=null;w.connected=true;
         await db.from("agents").update({trust:w.trust}).eq("id",w.name);
         const st=$("#wstat",root);if(st)st.innerHTML=`<span class="okbig">✓ Connected — first action recorded:</span><br><span class="mono" style="font-size:12px">${esc(data[0].cmd)}</span>`;
         toast("ok","Agent connected",`${w.name} is live behind the gate · trust ${w.trust}`);
@@ -1088,9 +1096,19 @@ const PAGES={
         <input type="number" min="0" class="sel" style="width:64px" data-bud="${esc(a.id)}" value="${a.budget_per_hour??""}" placeholder="∞">
         <span class="sp"></span>
         <button class="btn sm ${a.status==="revoked"?"ok":"bad"}" data-rev="${esc(a.id)}">${a.status==="revoked"?"Restore":"Revoke"}</button>
+        <button class="btn sm" data-del="${esc(a.id)}" title="Delete — only possible before any recorded actions">🗑</button>
       </div></div></div>`;}).join("")||`<div class="card" style="grid-column:1/-1"><div class="empty"><b>No agents yet</b>Click “+ Connect agent” — the wizard provisions an identity and hands you the exact command to run.</div></div>`}</div>`;
   $("#connect2").onclick=openWizard;
   el.querySelectorAll("[data-trust]").forEach(s=>s.onchange=()=>setTrust(s.dataset.trust,s.value));
+  el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.del;
+    const{count}=await db.from("actions").select("id",{count:"exact",head:true}).eq("agent_id",id);
+    if(count){toast("warn","Can't delete "+id,count+" recorded action(s) reference it — audit history is immutable. Revoke it instead.");return}
+    if(!confirm("Delete agent \""+id+"\"? Its token stops working immediately."))return;
+    const{error}=await db.from("agents").delete().eq("id",id);
+    if(error)toast("bad","Delete failed",error.message);
+    else{toast("ok","Agent deleted",id);await fetchAll();renderAll()}
+  });
   el.querySelectorAll("[data-bud]").forEach(i=>i.onchange=async()=>{
     const v=i.value.trim()===""?null:Math.max(0,parseInt(i.value,10)||0);
     const{error}=await db.from("agents").update({budget_per_hour:v}).eq("id",i.dataset.bud);
