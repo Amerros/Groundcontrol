@@ -839,7 +839,7 @@ function openWizard(){
             <div style="margin-top:7px;font-size:12px;color:var(--ink3)">Open <span class="mono">gateway.config.json</span> and replace the placeholder tokens with your real ones (e.g. <span class="mono">ghp_xxx</span> → your GitHub token). Each system you picked in step 1 is pre-listed.</div></li>
           <li><b>Connect your agent</b> — pick your client and paste (change <span class="mono">C:\\ephor</span> to your folder):
             <div style="margin-top:8px">${tabs}${codeBlock}</div></li>
-          <li><b>Close the side doors</b> — this is what makes coverage total: remove any direct MCP servers for the systems you just gated, make sure those credentials exist <b>only</b> in this folder, and restrict your agent's raw terminal if it has one (Cline: keep terminal auto-approve off · Claude Code: permission rules). If the gate is the only road, every action takes it.</li>
+          <li><b>Close the side doors</b> — this is what makes coverage total: remove any direct MCP servers for the systems you just gated, make sure those credentials exist <b>only</b> in this folder, and restrict your agent's raw terminal if it has one (Cline: keep terminal auto-approve off · Claude Code: run <span class="mono">npx -y --package=ephor-gate ephor-hook --install</span> once — then even its built-in terminal goes through your gate). If the gate is the only road, every action takes it.</li>
         </ol>
         <div class="foot"><button class="btn sm" id="wb">← Back</button><button class="btn pri" id="wnext">I've done these →</button></div></div>`;
       }
