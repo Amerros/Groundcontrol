@@ -19,15 +19,17 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 export function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
 
 export async function POST(request) {
+  const { plan, interval: rawInterval } = await request.json().catch(() => ({}));
+  const interval = rawInterval === "year" ? "year" : "month";
+  const suffix = interval === "year" ? "_YEARLY" : "";
   const PRICES = {
-    starter: (process.env.STRIPE_PRICE_STARTER ?? "").trim(),
-    team: (process.env.STRIPE_PRICE_TEAM ?? "").trim(),
-    business: (process.env.STRIPE_PRICE_BUSINESS ?? "").trim(),
+    starter: (process.env["STRIPE_PRICE_STARTER" + suffix] ?? "").trim(),
+    team: (process.env["STRIPE_PRICE_TEAM" + suffix] ?? "").trim(),
+    business: (process.env["STRIPE_PRICE_BUSINESS" + suffix] ?? "").trim(),
   };
-  const { plan } = await request.json().catch(() => ({}));
   if (!(plan in PRICES)) return json({ error: `unknown plan "${plan}"` }, 400);
   // Say exactly what's missing — "billing broken" with no reason costs a debugging session.
-  const envName = "STRIPE_PRICE_" + plan.toUpperCase();
+  const envName = "STRIPE_PRICE_" + plan.toUpperCase() + suffix;
   if (!process.env.STRIPE_SECRET_KEY) return json({ error: "STRIPE_SECRET_KEY is not set on the deployment (add it in Vercel, then REDEPLOY — env vars only apply to new deployments)" }, 500);
   if (!PRICES[plan]) return json({ error: `${envName} is not set on the deployment (create the product in Stripe, copy its price id, add the env var in Vercel, then redeploy)` }, 500);
   if (!PRICES[plan].startsWith("price_")) return json({ error: `${envName} is "${PRICES[plan].slice(0, 14)}…" — that's not a Stripe price id. Use the id starting with "price_" from the product's pricing section (not the product id or a payment link)` }, 500);
@@ -65,8 +67,8 @@ export async function POST(request) {
     mode: "subscription",
     customer,
     line_items: [{ price: PRICES[plan], quantity: 1 }],
-    metadata: { org_id: org.id, plan },
-    subscription_data: { metadata: { org_id: org.id, plan } },
+    metadata: { org_id: org.id, plan, interval },
+    subscription_data: { metadata: { org_id: org.id, plan, interval } },
     allow_promotion_codes: true,
     success_url: `${origin}/tower-live.html?billing=success`,
     cancel_url: `${origin}/tower-live.html?billing=cancelled`,

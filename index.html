@@ -215,6 +215,11 @@ button{font:inherit;cursor:pointer}
 .plan ul{margin:0 0 18px;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--ink2)}
 .plan li::before{content:"— ";color:var(--accent)}
 .plan .btn{margin-top:auto;justify-content:center}
+.billtoggle{display:inline-flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:4px;margin:0 0 22px}
+.billtoggle .bt{border:0;background:none;border-radius:8px;padding:8px 16px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.billtoggle .bt.on{background:var(--accent);color:var(--accent-ink)}
+.billtoggle .bt .save{font-size:11px;font-weight:700;color:var(--ok);margin-left:5px}
+.billtoggle .bt.on .save{color:#fff}
 /* ============ faq ============ */
 .faq{max-width:760px}
 .faq details{border-bottom:1px solid var(--line);padding:4px 0}
@@ -415,14 +420,17 @@ DROP customer record cus_4813
   <span class="eyebrow">Pricing</span>
   <h2>Start with a free pilot. Scale when the agents do.</h2>
   <p class="lede">Every plan starts with a <b>free 14-day pilot</b> — create your company, connect an agent, and try the full product on a real workflow. Upgrade in-app when you're ready; cancel anytime.</p>
+  <div class="billtoggle" role="group" aria-label="Billing period">
+    <button class="bt on" id="bt-month">Monthly</button><button class="bt" id="bt-year">Yearly <span class="save">2 months free</span></button>
+  </div>
   <div class="plans">
-    <div class="plan"><span class="nm">Starter</span><div class="pr">$199<small>/mo</small></div><div class="for">First agents, small teams</div>
+    <div class="plan"><span class="nm">Starter</span><div class="pr"><span data-m="$199" data-y="$1,990">$199</span><small data-ms="/mo" data-ys="/yr">/mo</small></div><div class="for">First agents, small teams</div>
       <ul><li>MCP gateway + policy engine</li><li>Approval queue &amp; live console</li><li>3 agents · 2 seats · 30-day retention</li><li>Email support</li></ul>
       <a class="btn" href="tower-live.html">Start free pilot</a></div>
-    <div class="plan"><span class="nm">Team</span><div class="pr">$499<small>/mo</small></div><div class="for">Teams shipping agents to staging</div>
+    <div class="plan"><span class="nm">Team</span><div class="pr"><span data-m="$499" data-y="$4,990">$499</span><small data-ms="/mo" data-ys="/yr">/mo</small></div><div class="for">Teams shipping agents to staging</div>
       <ul><li>Hosted control plane</li><li>Slack approvals · policy templates</li><li>10 agents · 10 seats · 90-day retention</li><li>Email support</li></ul>
       <a class="btn" href="tower-live.html">Start free pilot</a></div>
-    <div class="plan hot"><span class="nm">Business</span><div class="pr">$1,499<small>/mo</small></div><div class="for">Agents in production</div>
+    <div class="plan hot"><span class="nm">Business</span><div class="pr"><span data-m="$1,499" data-y="$14,990">$1,499</span><small data-ms="/mo" data-ys="/yr">/mo</small></div><div class="for">Agents in production</div>
       <ul><li>Everything in Team</li><li>Unlimited agents &amp; seats</li><li>Compliance exports · 1-yr retention</li><li>SSO/SAML · priority support</li></ul>
       <a class="btn pri" href="tower-live.html">Start free pilot</a></div>
     <div class="plan"><span class="nm">Enterprise</span><div class="pr">Custom<small></small></div><div class="for">Regulated &amp; large orgs</div>
@@ -466,6 +474,17 @@ DROP customer record cus_4813
 
 <script>
 "use strict";
+/* pricing monthly/yearly toggle */
+(function(){
+  const m=document.getElementById("bt-month"),y=document.getElementById("bt-year");
+  if(!m||!y)return;
+  const set=yr=>{
+    m.classList.toggle("on",!yr);y.classList.toggle("on",yr);
+    document.querySelectorAll("#pricing .pr span[data-m]").forEach(s=>s.textContent=s.dataset[yr?"y":"m"]);
+    document.querySelectorAll("#pricing .pr small[data-ms]").forEach(s=>s.textContent=s.dataset[yr?"ys":"ms"]);
+  };
+  m.onclick=()=>set(false);y.onclick=()=>set(true);
+})();
 /* Safety net: when Supabase falls back to the Site URL, auth tokens from
    invite / magic-link / recovery emails land HERE. Forward them to the
    console, which knows what to do with them. */

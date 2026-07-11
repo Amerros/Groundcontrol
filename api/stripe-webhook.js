@@ -62,6 +62,9 @@ export async function POST(request) {
           [(process.env.STRIPE_PRICE_STARTER ?? "").trim()]: "starter",
           [(process.env.STRIPE_PRICE_TEAM ?? "").trim()]: "team",
           [(process.env.STRIPE_PRICE_BUSINESS ?? "").trim()]: "business",
+          [(process.env.STRIPE_PRICE_STARTER_YEARLY ?? "").trim()]: "starter",
+          [(process.env.STRIPE_PRICE_TEAM_YEARLY ?? "").trim()]: "team",
+          [(process.env.STRIPE_PRICE_BUSINESS_YEARLY ?? "").trim()]: "business",
         };
         const plan = byPrice[priceId] ?? o.metadata?.plan;
         if (plan && ["active", "trialing"].includes(o.status)) patch.plan = plan;
