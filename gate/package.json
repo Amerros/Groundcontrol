@@ -1,8 +1,18 @@
 {
   "name": "ephor-gate",
-  "version": "0.3.0",
-  "description": "Ephor gate — identity & policy layer for AI agents. MCP gateway (stdio + hosted HTTP) with risk scoring, human approvals, and a tamper-evident audit chain.",
+  "version": "1.0.0",
+  "description": "Ephor gate — the identity & policy layer for AI agents. Standard MCP gateway (stdio + HTTP): every agent action risk-scored, policy-checked, human-approved when it matters, and recorded in a tamper-evident audit chain. https://ephor.dev",
   "type": "module",
+  "license": "SEE LICENSE AT https://ephor.dev",
+  "homepage": "https://ephor.dev",
+  "bin": {
+    "ephor-gate": "gateway.js",
+    "ephor-gate-server": "gateway-http.js"
+  },
+  "files": [
+    "*.js"
+  ],
+  "keywords": ["mcp", "ai-agents", "governance", "human-in-the-loop", "audit"],
   "main": "gateway-http.js",
   "scripts": {
     "start": "node gateway-http.js",

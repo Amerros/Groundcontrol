@@ -2,8 +2,8 @@
 // Ephor stdio gateway — one agent per process (Claude Code / Desktop / Cursor
 // launch this over stdio). Identity comes from GC_AGENT_ID. Shared engine in core.js.
 
-import "dotenv/config";
-import { readFileSync } from "node:fs";
+import dotenv from "dotenv";
+import { readFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -11,11 +11,18 @@ import { createClient } from "@supabase/supabase-js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createCore } from "./core.js";
 
+// GC_HOME = the customer's gate folder (holds .env + gateway.config.json).
+// Falls back to the current directory, then to the package directory.
 const HERE = dirname(fileURLToPath(import.meta.url));
+const HOME = process.env.GC_HOME || process.cwd();
+dotenv.config({ path: join(HOME, ".env") });
+dotenv.config(); // also honor a plain cwd .env / pre-set env
+
 const log = (...a) => console.error("[gc-gateway]", ...a);
-const CFG = JSON.parse(readFileSync(join(HERE, "gateway.config.json"), "utf8"));
+const cfgPath = [process.env.GC_CONFIG, join(HOME, "gateway.config.json"), join(HERE, "gateway.config.json")].filter(Boolean).find(existsSync);
+const CFG = cfgPath ? JSON.parse(readFileSync(cfgPath, "utf8")) : { builtin: { kubectl: { enabled: true, dryRun: true } }, upstreams: [] };
 const {
-  SUPABASE_URL, SUPABASE_SERVICE_KEY,
+  SUPABASE_URL = "https://fsakzdnnsnafovdmxybx.supabase.co", // Ephor cloud (public URL)
   GC_AGENT_ID = CFG.agent?.id ?? "claude-code",
   GC_AGENT_NS = CFG.agent?.ns ?? "default",
   GC_AGENT_TOKEN = "",
@@ -23,9 +30,12 @@ const {
   GC_DRY_RUN = CFG.builtin?.kubectl?.dryRun === false ? "0" : "1",
   GC_HOLD_TIMEOUT_S = "300",
 } = process.env;
-if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) { console.error("[gc-gateway] missing SUPABASE_URL / SUPABASE_SERVICE_KEY in gate/.env"); process.exit(1); }
+// Customers use an org-scoped GC_GATEWAY_KEY (from the console wizard);
+// SUPABASE_SERVICE_KEY remains for Ephor-operated infra.
+const KEY = process.env.GC_GATEWAY_KEY || process.env.SUPABASE_SERVICE_KEY;
+if (!KEY) { console.error("[gc-gateway] missing GC_GATEWAY_KEY in .env — download it from your Ephor console (+ Connect agent → Your infrastructure)"); process.exit(1); }
 
-const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
+const db = createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
 const core = createCore({ db, cfg: CFG, dryRun: GC_DRY_RUN === "1", holdTimeoutMs: parseInt(GC_HOLD_TIMEOUT_S, 10) * 1000, log });
 
 async function main() {

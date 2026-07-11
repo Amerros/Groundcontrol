@@ -9,8 +9,8 @@
 //   POST /connect  admin: provision an agent + token (needs GC_ADMIN_KEY)
 //   GET  /healthz  liveness + connected-systems
 
-import "dotenv/config";
-import { readFileSync } from "node:fs";
+import dotenv from "dotenv";
+import { readFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -21,10 +21,15 @@ import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { createCore } from "./core.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const HOME = process.env.GC_HOME || process.cwd();
+dotenv.config({ path: join(HOME, ".env") });
+dotenv.config();
+
 const log = (...a) => console.error("[gc-http]", ...a);
-const CFG = JSON.parse(readFileSync(join(HERE, "gateway.config.json"), "utf8"));
+const cfgPath = [process.env.GC_CONFIG, join(HOME, "gateway.config.json"), join(HERE, "gateway.config.json")].filter(Boolean).find(existsSync);
+const CFG = cfgPath ? JSON.parse(readFileSync(cfgPath, "utf8")) : { builtin: { kubectl: { enabled: true, dryRun: true } }, upstreams: [] };
 const {
-  SUPABASE_URL, SUPABASE_SERVICE_KEY,
+  SUPABASE_URL = "https://fsakzdnnsnafovdmxybx.supabase.co",
   PORT,                    // injected by Railway/Fly/Render — takes precedence
   GC_PORT = PORT || "8760",
   GC_ADMIN_KEY = "",
@@ -32,9 +37,10 @@ const {
   GC_DRY_RUN = CFG.builtin?.kubectl?.dryRun === false ? "0" : "1",
   GC_HOLD_TIMEOUT_S = "300",
 } = process.env;
-if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) { console.error("[gc-http] missing SUPABASE_URL / SUPABASE_SERVICE_KEY in gate/.env"); process.exit(1); }
+const KEY = process.env.GC_GATEWAY_KEY || process.env.SUPABASE_SERVICE_KEY;
+if (!SUPABASE_URL || !KEY) { console.error("[gc-http] missing GC_GATEWAY_KEY (or SUPABASE_SERVICE_KEY) in .env"); process.exit(1); }
 
-const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
+const db = createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
 const core = createCore({ db, cfg: CFG, dryRun: GC_DRY_RUN === "1", holdTimeoutMs: parseInt(GC_HOLD_TIMEOUT_S, 10) * 1000, log });
 
 const bearer = (req) => (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();

@@ -266,6 +266,8 @@ tbody tr:hover{background:var(--raised)}
 .wiz .tab{border:1px solid var(--line);border-radius:7px;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--ink2)}
 .wiz .tab.on{border-color:var(--accent);color:var(--ink)}
 .wiz .foot{display:flex;justify-content:space-between;gap:10px;margin-top:20px;align-items:center}
+.wiz ol.wol{margin:10px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:13px;font-size:13px;color:var(--ink2)}
+.wiz ol.wol b{color:var(--ink)}
 .pulse{display:inline-block;width:9px;height:9px;border-radius:99px;background:var(--warn);margin-right:8px}
 @media (prefers-reduced-motion: no-preference){.pulse{animation:pulse 1.4s infinite}}
 .okbig{font:700 15px var(--sans);color:var(--ok)}
@@ -756,14 +758,26 @@ function openWizard(){
   root.addEventListener("click",e=>{if(e.target===root)close()});
 
   const gwConfig=()=>JSON.stringify({agent:{id:w.name,ns:"default"},builtin:{kubectl:{enabled:true,dryRun:true}},upstreams:[...w.systems].map(id=>{const e=catById(id);return{name:e.id,enabled:true,command:e.command,args:e.args,env:e.env}}),riskOverrides:{}},null,2);
-  const envTpl=()=>{const c=BAKED.url?BAKED:JSON.parse(localStorage.getItem(CFG_KEY)||"{}");return `SUPABASE_URL=${c.url||"https://YOUR-PROJECT.supabase.co"}\nSUPABASE_SERVICE_KEY=PASTE_YOUR_SERVICE_ROLE_KEY\nGC_AGENT_ID=${w.name}\nGC_ORG_ID=${state.org||"YOUR-ORG-ID"}\nGC_DRY_RUN=1\nGC_HOLD_TIMEOUT_S=300\n`};
+  // org-scoped gateway key (never the service key) — fetched once per session
+  async function ensureGwKey(){
+    if(state.gwKey)return state.gwKey;
+    try{
+      const{data:{session}}=await db.auth.getSession();
+      const r=await fetch("/api/gateway-key",{method:"POST",headers:{Authorization:"Bearer "+session.access_token}});
+      const j=await r.json().catch(()=>({}));
+      if(j.key){state.gwKey=j.key;return j.key}
+      toast("bad","Gateway key unavailable",j.error||"HTTP "+r.status);
+    }catch(e){toast("bad","Gateway key unavailable","the /api endpoints only exist on the hosted deploy")}
+    return null;
+  }
+  const envTpl=()=>`# Ephor gate — keep this folder private (it holds your keys)\nGC_GATEWAY_KEY=${state.gwKey||"OPEN_THE_WIZARD_ON_EPHOR.DEV_TO_GENERATE"}\nGC_AGENT_ID=${w.name}\nGC_ORG_ID=${state.org||""}\nGC_DRY_RUN=1\nGC_HOLD_TIMEOUT_S=300\n`;
   const localSnippet=()=>{
-    const gw="C:\\ephor\\gate\\gateway.js";
-    if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add ephor -e GC_AGENT_ID=${w.name} -- node ${gw}`};
+    const home="C:\\ephor"; // example — step 2 tells them to use their own folder path
+    if(w.client==="claude-code")return{t:"Run once in any terminal (use your folder's path):",c:`claude mcp add ephor -e GC_HOME=${home} -- npx -y ephor-gate`};
     if(w.client==="other")return{t:"Any MCP client — register the gate as a standard stdio MCP server:",
-      c:`# The gate is a standard MCP server — anything that speaks the Model\n# Context Protocol works: LangGraph, CrewAI, OpenAI Agents SDK,\n# Windsurf, Zed, Cline, or your own runtime.\n\ncommand:   node ${gw}\ntransport: stdio\nenv:       GC_AGENT_ID=${w.name}\n\n# typical JSON config shape:\n${JSON.stringify({mcpServers:{ephor:{command:"node",args:[gw.replace(/\\/g,"\\\\")],env:{GC_AGENT_ID:w.name}}}},null,2)}`};
-    return{t:w.client==="claude-desktop"?"Add to claude_desktop_config.json:":"Add to .cursor/mcp.json:",
-      c:JSON.stringify({mcpServers:{ephor:{command:"node",args:[gw.replace(/\\/g,"\\\\")],env:{GC_AGENT_ID:w.name}}}},null,2)};
+      c:`# Works with anything that speaks the Model Context Protocol:\n# LangGraph, CrewAI, OpenAI Agents SDK, Windsurf, Zed, Cline…\n\ncommand:   npx -y ephor-gate\ntransport: stdio\nenv:       GC_HOME=${home}   (your gate folder)\n\n# typical JSON config shape:\n${JSON.stringify({mcpServers:{ephor:{command:"npx",args:["-y","ephor-gate"],env:{GC_HOME:home}}}},null,2)}`};
+    return{t:(w.client==="claude-desktop"?"Add to claude_desktop_config.json":"Add to .cursor/mcp.json")+" (use your folder's path):",
+      c:JSON.stringify({mcpServers:{ephor:{command:"npx",args:["-y","ephor-gate"],env:{GC_HOME:home}}}},null,2)};
   };
   const remoteSnippet=()=>{
     if(w.client==="claude-code")return{t:"Run once in any terminal:",c:`claude mcp add ephor --transport http ${w.host}/mcp --header "Authorization: Bearer ${w.token}"`};
@@ -781,13 +795,13 @@ function openWizard(){
         <label>Agent name</label><input type="text" id="wn" value="${esc(w.name)}">
         <label>How does it connect?</label>
         <div class="chips">
-          <span class="chipb ${w.mode==="remote"?"on":""}" data-m="remote">Connect with a URL — recommended<small>works with any agent, nothing to install</small></span>
-          <span class="chipb ${w.mode==="local"?"on":""}" data-m="local">Self-hosted gateway — advanced<small>the gate runs on your own machine</small></span>
+          <span class="chipb ${w.mode==="remote"?"on":""}" data-m="remote">Ephor Cloud — instant<small>evaluate in 2 minutes, nothing to install</small></span>
+          <span class="chipb ${w.mode==="local"?"on":""}" data-m="local">Your infrastructure — production<small>gate your real systems; credentials never leave you</small></span>
         </div>
         <label>Trust level</label><div class="chips">${["read-only","guarded","autonomous"].map(t=>`<span class="chipb ${w.trust===t?"on":""}" data-t="${t}">${t}<small>${t==="read-only"?"only low-risk actions":t==="guarded"?"risky actions need approval":"medium risk auto-clears"}</small></span>`).join("")}</div>
         ${w.mode==="local"
           ?`<label>Systems to gate <span style="color:var(--ink3)">(Kubernetes/kubectl always included)</span></label>${cats}`
-          :`<label>Systems gated</label><p class="sub" style="margin:4px 0 0">The hosted gateway fronts <b>Kubernetes</b> (kubectl, safe dry-run) plus a <b>demo business system</b> — everything you need to evaluate risk scoring, holds, and approvals. To put <b>your own</b> systems (GitHub, Postgres, Slack…) behind the gate, switch to the self-hosted gateway — your credentials stay on your infrastructure. We'll set it up with you.</p>`}
+          :`<label>Systems gated</label><p class="sub" style="margin:4px 0 0">Ephor Cloud fronts <b>Kubernetes</b> (kubectl, safe dry-run) plus a <b>demo business system</b> — everything you need to evaluate risk scoring, holds, and approvals in two minutes. To gate <b>your own</b> systems (GitHub, Postgres, Slack…), pick <b>Your infrastructure</b> — a 10-minute guided setup where your credentials never leave your machines.</p>`}
         <div class="foot"><button class="btn sm" id="wx">Cancel</button><button class="btn pri" id="wnext">Create agent →</button></div></div>`;
       root.querySelectorAll("[data-m]").forEach(c=>c.onclick=()=>{w.mode=c.dataset.m;draw()});
       root.querySelectorAll("[data-t]").forEach(c=>c.onclick=()=>{w.trust=c.dataset.t;draw()});
@@ -804,18 +818,31 @@ function openWizard(){
         w.step=2;draw();
       };
     }else if(w.step===2){
+      if(w.mode==="local"&&!state.gwKey){ensureGwKey().then(k=>{if(k&&w.step===2)draw()})}
       const s=snippets();
-      const extra=w.mode==="remote"
-        ?(GATE_HOST&&w.host===GATE_HOST
+      const tabs=`<div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"],["other","Foundry / any MCP"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>`;
+      const codeBlock=`<div class="codehd"><label>${esc(s.t)}</label><button data-cp="1">Copy</button></div><div class="code">${esc(s.c)}</div>`;
+      if(w.mode==="remote"){
+        root.innerHTML=`<div class="wiz">${steps}<h3>Point the agent at the gate</h3><p class="sub">The agent connects to Ephor Cloud over HTTP — nothing to install.</p>
+        ${tabs}${codeBlock}
+        ${GATE_HOST&&w.host===GATE_HOST
           ?`<p class="sub" style="margin-top:12px">That's it — the token above <b>is</b> this agent's identity. Paste the snippet, and the agent's very next action shows up in your Tower. Revoke the token anytime from the Agents page.</p>`
-          :`<label style="margin-top:14px">Gateway URL</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="https://gate.ephor.dev"><p class="sub" style="margin-top:6px">Operator setup (once): deploy <span class="mono">gate/</span> to Railway/Fly and put its URL here — or bake it into <span class="mono">GATE_HOST</span> in this file so this field disappears for everyone.</p>`)
-        :`<label>Gateway files (pre-filled for the systems you picked)</label><div class="chips"><span class="chipb" id="dlcfg">⬇ gateway.config.json</span><span class="chipb" id="dlenv">⬇ .env template</span></div><p class="sub" style="margin-top:12px">Drop both next to <span class="mono">gateway.js</span>, fill in the tokens for your systems, then start your agent. Best when credentials must never leave your infrastructure.</p>`;
-      root.innerHTML=`<div class="wiz">${steps}<h3>Point the agent at the gate</h3><p class="sub">${w.mode==="remote"?"The agent connects to your hosted gateway over HTTP — nothing to install.":"The agent's tools now come through Ephor — no code changes in the agent."}</p>
-        <div class="tabs">${[["claude-code","Claude Code"],["claude-desktop","Claude Desktop"],["cursor","Cursor"],["other","Foundry / any MCP"]].map(([k,l])=>`<span class="tab ${w.client===k?"on":""}" data-c="${k}">${l}</span>`).join("")}</div>
-        <div class="codehd"><label>${esc(s.t)}</label><button data-cp="1">Copy</button></div>
-        <div class="code">${esc(s.c)}</div>
-        ${extra}
-        <div class="foot"><button class="btn sm" id="wb">← Back</button><button class="btn pri" id="wnext">${w.mode==="remote"?"Done — start listening →":"I've added it →"}</button></div></div>`;
+          :`<label style="margin-top:14px">Gateway URL</label><input type="text" id="whost" value="${esc(w.host)}" placeholder="https://gate.ephor.dev">`}
+        <div class="foot"><button class="btn sm" id="wb">← Back</button><button class="btn pri" id="wnext">Done — start listening →</button></div></div>`;
+      }else{
+        root.innerHTML=`<div class="wiz">${steps}<h3>Run the gate on your infrastructure</h3><p class="sub">One-time setup, ~10 minutes. Your credentials stay on your machines — Ephor only ever sees the decision trail.</p>
+        <ol class="wol">
+          <li><b>Install Node.js 18+</b> — from <span class="mono">nodejs.org</span>. Already have it? Check with <span class="mono">node -v</span>.</li>
+          <li><b>Create a folder for the gate</b> — e.g. <span class="mono">C:\\ephor</span> (Windows) or <span class="mono">~/ephor</span> (Mac/Linux). Keep it private: it will hold your keys.</li>
+          <li><b>Download both files into that folder</b>${state.gwKey?"":" <span style='color:var(--warn)'>(generating your gateway key…)</span>"}
+            <div class="chips" style="margin-top:8px"><span class="chipb" id="dlenv">⬇ .env — includes your company's gateway key</span><span class="chipb" id="dlcfg">⬇ gateway.config.json — your systems</span></div>
+            <div style="margin-top:7px;font-size:12px;color:var(--ink3)">Open <span class="mono">gateway.config.json</span> and replace the placeholder tokens with your real ones (e.g. <span class="mono">ghp_xxx</span> → your GitHub token). Each system you picked in step 1 is pre-listed.</div></li>
+          <li><b>Connect your agent</b> — pick your client and paste (change <span class="mono">C:\\ephor</span> to your folder):
+            <div style="margin-top:8px">${tabs}${codeBlock}</div></li>
+          <li><b>Close the side doors</b> — this is what makes coverage total: remove any direct MCP servers for the systems you just gated, make sure those credentials exist <b>only</b> in this folder, and restrict your agent's raw terminal if it has one (Cline: keep terminal auto-approve off · Claude Code: permission rules). If the gate is the only road, every action takes it.</li>
+        </ol>
+        <div class="foot"><button class="btn sm" id="wb">← Back</button><button class="btn pri" id="wnext">I've done these →</button></div></div>`;
+      }
       root.querySelectorAll("[data-c]").forEach(t=>t.onclick=()=>{w.client=t.dataset.c;draw()});
       root.querySelector("[data-cp]").onclick=e=>{navigator.clipboard.writeText(snippets().c);e.target.textContent="Copied ✓";setTimeout(()=>e.target.textContent="Copy",1400)};
       if($("#dlcfg",root))$("#dlcfg",root).onclick=()=>dl("gateway.config.json",gwConfig());
