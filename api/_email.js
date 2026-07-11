@@ -23,11 +23,11 @@ export async function sendEmail({ to, subject, html, replyTo }) {
 
 // Minimal branded shell that renders everywhere (no images, no external assets).
 export function emailShell({ title, intro, ctaText, ctaUrl, footer }) {
-  const btn = ctaUrl ? `<a href="${ctaUrl}" style="display:inline-block;background:#d94a17;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 28px;border-radius:9px;margin:22px 0 6px">${ctaText}</a>` : "";
+  const btn = ctaUrl ? `<a href="${ctaUrl}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 28px;border-radius:9px;margin:22px 0 6px">${ctaText}</a>` : "";
   return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f5f7">
-  <div style="max-width:560px;margin:0 auto;padding:36px 20px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#14181e">
+  <div style="max-width:560px;margin:0 auto;padding:36px 20px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
     <div style="font-size:20px;font-weight:800;letter-spacing:-.01em;margin-bottom:26px">
-      <span style="display:inline-block;width:12px;height:12px;background:#d94a17;border-radius:3px;margin-right:8px"></span>Ephor
+      <span style="display:inline-block;width:12px;height:12px;background:#2563eb;border-radius:3px;margin-right:8px"></span>Ephor
     </div>
     <div style="background:#ffffff;border:1px solid #e5e8ec;border-radius:14px;padding:30px 32px">
       <h1 style="margin:0 0 14px;font-size:21px;letter-spacing:-.01em">${title}</h1>
