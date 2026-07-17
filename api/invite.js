@@ -25,6 +25,10 @@ export function OPTIONS() { return new Response(null, { status: 204, headers: CO
 
 const SEATS = { trial: 3, starter: 2, team: 10, business: null, enterprise: null };
 const ROLES = ["admin", "operator", "viewer"]; // 'owner' is never grantable via invite
+// A freemail Reply-To on a domain-sent email is the FREEMAIL_FORGED_REPLYTO spam
+// pattern (big deliverability penalty). Only use the inviter's address as Reply-To
+// when it's a real company domain; otherwise replies default to EMAIL_FROM.
+const FREEMAIL = /@(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|zoho|yandex|mail|hey|fastmail)\./i;
 
 async function caller(request, db) {
   const jwt = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
@@ -106,8 +110,8 @@ export async function POST(request) {
   }
 
   const mail = await sendEmail({
-    to: email, replyTo: user.email,
-    subject: `${user.email} invited you to ${org.name} on Ephor`,
+    to: email, replyTo: FREEMAIL.test(user.email) ? undefined : user.email,
+    subject: `You're invited to ${org.name} on Ephor`,
     html: emailShell({
       title: `Join ${org.name} on Ephor`,
       intro: `<b>${user.email}</b> invited you to <b>${org.name}</b>'s Tower as <b>${role}</b>.<br><br>Ephor is the control layer for the company's AI agents — every risky action an agent proposes waits for a human decision, and you're now one of the humans.${isNew ? "<br><br>Click below, choose a password, and you'll land straight in the Tower." : "<br><br>Click below to jump into the Tower with your existing account."}`,
