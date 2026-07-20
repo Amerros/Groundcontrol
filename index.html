@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Ephor — the identity and policy layer for AI agents. Control every agent action before it touches production: policy gate, approval queue, tamper-evident audit.">
 <link rel="canonical" href="https://ephor.dev/">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#1a1813">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ephor">
 <meta property="og:url" content="https://ephor.dev/">
@@ -23,248 +23,314 @@
  "operatingSystem":"Web","description":"The identity and policy layer for AI agents: risk-scored actions, human approvals in Slack, per-agent trust levels, and a tamper-evident audit chain. Credentials never leave your infrastructure.",
  "offers":{"@type":"AggregateOffer","lowPrice":"199","highPrice":"1499","priceCurrency":"USD","offerCount":"3"}}
 </script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 52'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2360a5fa'/%3E%3Cstop offset='1' stop-color='%232563eb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M22 2.5 40 8.5V26c0 11.6-8 19.5-18 23.5C12 45.5 4 37.6 4 26V8.5Z' fill='%230f172a' stroke='url(%23g)' stroke-width='3.2' stroke-linejoin='round'/%3E%3Cg stroke='%233b82f6' stroke-width='2.6' stroke-linecap='round' fill='%233b82f6'%3E%3Ccircle cx='22' cy='14' r='2.4' stroke='none'/%3E%3Ccircle cx='22' cy='38' r='2.4' stroke='none'/%3E%3Cpath d='M22 14V38M14 26H22M25 26H32'/%3E%3Ccircle cx='13' cy='26' r='2.4' stroke='none'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 52'%3E%3Cpath d='M22 3 39 8.7V25.5c0 11-7.6 18.6-17 22.5C12.6 44.1 5 36.5 5 25.5V8.7Z' fill='%231a1813'/%3E%3Cg stroke='%23f4f2ea' stroke-width='2.6' stroke-linecap='round' fill='none'%3E%3Cpath d='m15 25.5 4.6 4.6L30 19'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!--GC:KEEP-->
 <title>Ephor — control every AI agent before it touches production</title>
 <style>
-/* ============ tokens ============ */
+/* ============================================================
+   Ephor — editorial / instrument-panel design system
+   Type:  Newsreader (display serif) · IBM Plex Sans (text) · IBM Plex Mono (data)
+   Color: warm ink-on-paper; signal color reserved for status only
+   ============================================================ */
 :root{
-  --bg:#f6f7f9; --surface:#ffffff; --raised:#eef0f3; --line:rgba(15,20,30,.10);
-  --ink:#0f172a; --ink2:#4a5462; --ink3:#8791a0;
-  --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:rgba(37,99,235,.09);
-  --ok:#16a34a; --warn:#ea580c; --bad:#dc2626; --info:#0d9488;
-  --term:#10141a; --term-ink:#dfe5ec; --term-mut:#5c6878;
-  --shadow:0 1px 2px rgba(15,20,30,.05),0 12px 32px rgba(15,20,30,.08);
-  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono","Roboto Mono",Consolas,monospace;
-  --sans:"Inter",system-ui,"Segoe UI",sans-serif;
-  --disp:"Space Grotesk","Inter",system-ui,sans-serif;
+  --paper:#fbfaf7; --paper-2:#f3f1ea; --card:#ffffff; --raised:#f3f1ea;
+  --ink:#1a1813; --ink2:#57544c; --ink3:#8b877c;
+  --line:rgba(26,24,19,.14); --line-2:rgba(26,24,19,.07);
+  --accent:#274b8e; --accent-2:#2f5bac; --accent-soft:rgba(39,75,142,.07); --accent-ink:#fbfaf7;
+  --ok:#2e7a4e; --hold:#a9711a; --deny:#ac3a2b; --info:#1e6e73;
+  --term:#15140f; --term-ink:#e8e5db; --term-mut:#807a6d; --term-line:rgba(232,229,219,.10);
+  --r:5px; --r-sm:3px; --r-lg:9px;
+  --shadow:0 1px 1px rgba(26,24,19,.03);
+  --lift:0 1px 2px rgba(26,24,19,.05),0 22px 46px -24px rgba(26,24,19,.28);
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --bg:#0f172a; --surface:#1e293b; --raised:#273449; --line:rgba(255,255,255,.08);
-    --ink:#e2e8f0; --ink2:#94a3b8; --ink3:#64748b;
-    --accent:#3b82f6; --accent-ink:#ffffff; --accent-soft:rgba(59,130,246,.10);
-    --ok:#22c55e; --warn:#f97316; --bad:#ef4444; --info:#14b8a6;
-    --term:#0b1120; --term-ink:#dfe5ec; --term-mut:#5c6878;
-    --shadow:0 1px 2px rgba(0,0,0,.35),0 12px 32px rgba(0,0,0,.3);
+    --paper:#141310; --paper-2:#1c1b16; --card:#1b1a15; --raised:#232219;
+    --ink:#edeae1; --ink2:#a7a297; --ink3:#726e63;
+    --line:rgba(237,234,225,.12); --line-2:rgba(237,234,225,.06);
+    --accent:#7ba0de; --accent-2:#9ab7e8; --accent-soft:rgba(123,160,222,.10); --accent-ink:#141310;
+    --ok:#5aa878; --hold:#cf9a3f; --deny:#d5715f; --info:#4f9ea3;
+    --term:#0e0d09; --term-ink:#e8e5db; --term-mut:#726d60; --term-line:rgba(232,229,219,.09);
+    --shadow:0 1px 1px rgba(0,0,0,.3);
+    --lift:0 1px 2px rgba(0,0,0,.4),0 22px 46px -24px rgba(0,0,0,.6);
   }
 }
 :root[data-theme="light"]{
-  --bg:#f6f7f9; --surface:#ffffff; --raised:#eef0f3; --line:rgba(15,20,30,.10);
-  --ink:#0f172a; --ink2:#4a5462; --ink3:#8791a0;
-  --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:rgba(37,99,235,.09);
-  --ok:#16a34a; --warn:#ea580c; --bad:#dc2626; --info:#0d9488;
-  --term:#10141a; --term-ink:#dfe5ec; --term-mut:#5c6878;
-  --shadow:0 1px 2px rgba(15,20,30,.05),0 12px 32px rgba(15,20,30,.08);
+  --paper:#fbfaf7; --paper-2:#f3f1ea; --card:#ffffff; --raised:#f3f1ea;
+  --ink:#1a1813; --ink2:#57544c; --ink3:#8b877c;
+  --line:rgba(26,24,19,.14); --line-2:rgba(26,24,19,.07);
+  --accent:#274b8e; --accent-2:#2f5bac; --accent-soft:rgba(39,75,142,.07); --accent-ink:#fbfaf7;
+  --ok:#2e7a4e; --hold:#a9711a; --deny:#ac3a2b; --info:#1e6e73;
+  --term:#15140f; --term-ink:#e8e5db; --term-mut:#807a6d; --term-line:rgba(232,229,219,.10);
+  --shadow:0 1px 1px rgba(26,24,19,.03);
+  --lift:0 1px 2px rgba(26,24,19,.05),0 22px 46px -24px rgba(26,24,19,.28);
 }
 :root[data-theme="dark"]{
-  --bg:#0f172a; --surface:#1e293b; --raised:#273449; --line:rgba(255,255,255,.08);
-  --ink:#e2e8f0; --ink2:#94a3b8; --ink3:#64748b;
-  --accent:#3b82f6; --accent-ink:#ffffff; --accent-soft:rgba(59,130,246,.10);
-  --ok:#22c55e; --warn:#f97316; --bad:#ef4444; --info:#14b8a6;
-  --term:#0b1120; --term-ink:#dfe5ec; --term-mut:#5c6878;
-  --shadow:0 1px 2px rgba(0,0,0,.35),0 12px 32px rgba(0,0,0,.3);
+  --paper:#141310; --paper-2:#1c1b16; --card:#1b1a15; --raised:#232219;
+  --ink:#edeae1; --ink2:#a7a297; --ink3:#726e63;
+  --line:rgba(237,234,225,.12); --line-2:rgba(237,234,225,.06);
+  --accent:#7ba0de; --accent-2:#9ab7e8; --accent-soft:rgba(123,160,222,.10); --accent-ink:#141310;
+  --ok:#5aa878; --hold:#cf9a3f; --deny:#d5715f; --info:#4f9ea3;
+  --term:#0e0d09; --term-ink:#e8e5db; --term-mut:#726d60; --term-line:rgba(232,229,219,.09);
+  --shadow:0 1px 1px rgba(0,0,0,.3);
+  --lift:0 1px 2px rgba(0,0,0,.4),0 22px 46px -24px rgba(0,0,0,.6);
 }
 /* ============ base ============ */
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15.5px/1.65 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 a{color:inherit}
 button{font:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+em{font-style:normal}
+::selection{background:var(--ink);color:var(--paper)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+@media (max-width:640px){.wrap{padding:0 20px}}
 .mono{font-family:var(--mono)}
-.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
-.sec{padding:84px 0}
-.sec h2{font-family:var(--disp);font-size:clamp(23px,3.4vw,31px);line-height:1.22;letter-spacing:-.015em;margin:10px 0 14px;text-wrap:balance;font-weight:700}
-.sec .lede{color:var(--ink2);max-width:60ch;font-size:16px;margin:0 0 36px}
-.hr{border:0;border-top:1px solid var(--line);margin:0}
-.btn{display:inline-flex;align-items:center;gap:9px;border-radius:9px;padding:11px 20px;font-size:14.5px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.btn:hover{background:var(--raised)}
-.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.pri:hover{filter:brightness(1.06)}
+/* section scaffolding — numbered, ruled, editorial */
+.sec{padding:96px 0;border-top:1px solid var(--line-2)}
+.kicker{display:flex;align-items:center;gap:13px;font:500 11px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--ink3)}
+.kicker .idx{color:var(--accent);font-weight:600;letter-spacing:.1em}
+.kicker::after{content:"";flex:1;height:1px;background:var(--line);max-width:56px;margin-left:2px}
+.sec h2{font:500 clamp(27px,3.6vw,39px)/1.12 var(--serif);letter-spacing:-.012em;margin:22px 0 16px;max-width:20ch;text-wrap:balance}
+.sec h2 em{font-style:italic;color:var(--ink2)}
+.lede{color:var(--ink2);max-width:64ch;font-size:17px;line-height:1.6;margin:0 0 40px}
+.lede em{font-style:italic;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r);padding:11px 19px;font:600 14px/1 var(--sans);text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:background .15s,border-color .15s,transform .05s}
+.btn:hover{background:var(--paper-2);border-color:var(--ink3)}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.btn.pri:hover{background:#000;border-color:#000}
+@media (prefers-color-scheme:dark){.btn.pri:hover{background:#fff;border-color:#fff}}
+:root[data-theme="dark"] .btn.pri:hover{background:#fff;border-color:#fff}
+.btn .ar{transition:transform .15s}
+.btn:hover .ar{transform:translateX(2px)}
 /* ============ nav ============ */
-.nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.nav .in{display:flex;align-items:center;gap:26px;padding:13px 24px;max-width:1100px;margin:0 auto}
-.logo{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto}
-.logo{gap:9px}.elogo{width:26px;height:auto;flex:none}.wm{font-family:var(--disp);font-weight:700;letter-spacing:-.02em;color:var(--ink);display:inline-flex;align-items:center;line-height:1}.wm .wo{width:.62em;height:.62em;margin:0 .02em;flex:none}
-.logo b{font-family:var(--disp);font-size:15px;letter-spacing:-.01em;font-weight:700}
-.nav a.lnk{text-decoration:none;font-size:13.5px;color:var(--ink2)}
+.nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(12px) saturate(1.4);border-bottom:1px solid var(--line)}
+.nav .in{display:flex;align-items:center;gap:28px;padding:15px 32px;max-width:1120px;margin:0 auto}
+@media (max-width:640px){.nav .in{padding:13px 20px}}
+.logo{display:flex;align-items:center;gap:9px;text-decoration:none;margin-right:auto}
+.logo .bx{width:23px;height:23px;border-radius:6px;background:var(--ink);display:grid;place-items:center;flex:none}
+.wm{font-family:var(--mono);font-weight:600;font-size:14px;letter-spacing:.26em;text-transform:uppercase;color:var(--ink);display:inline-flex;align-items:center;line-height:1;padding-left:.1em}
+.wm .wo{width:.56em;height:.56em;margin:0 .05em;flex:none}
+.nav a.lnk{text-decoration:none;font-size:13.5px;color:var(--ink2);transition:color .15s}
 .nav a.lnk:hover{color:var(--ink)}
-@media (max-width:700px){.nav a.lnk:not(.signin){display:none}.nav .in{gap:14px}}
+.nav .signin{font-weight:600;color:var(--ink)}
+@media (max-width:820px){.nav a.lnk:not(.signin){display:none}.nav .in{gap:16px}}
 /* ============ hero ============ */
-.hero{padding:84px 0 72px}
-.hero .in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:52px;align-items:center}
-@media (max-width:920px){.hero .in{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:700px){
-  .sec{padding:52px 0}
-  .hero{padding:44px 0 40px}
-  .hero p.sub{font-size:15.5px}
-  .cta .btn{width:100%;justify-content:center}
-  .term .scr{min-height:250px;font-size:11.3px}
-  .stat .n{font-size:32px}
-  .ctaband .in{padding:48px 20px}
-}
-.hero h1{font-family:var(--disp);font-weight:700;font-size:clamp(32px,4.8vw,50px);line-height:1.08;letter-spacing:-.025em;margin:16px 0 18px;text-wrap:balance}
-.hero h1 .hl{color:var(--accent)}
-.hero p.sub{font-size:17px;color:var(--ink2);max-width:52ch;margin:0 0 30px}
-.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-/* terminal — deliberately dark in both themes */
-.term{background:var(--term);border:1px solid rgba(255,255,255,.09);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;color:var(--term-ink)}
-.term .bar{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
-.term .bar i{width:9px;height:9px;border-radius:99px;background:#2c3540;display:block}
-.term .bar .ttl{margin-left:6px;font:600 10.5px var(--mono);letter-spacing:.14em;color:#8894a3;text-transform:uppercase}
-.term .bar .lv{margin-left:auto;display:flex;align-items:center;gap:6px;font:600 9.5px var(--mono);letter-spacing:.12em;color:#39c98e}
-.term .bar .lv i{width:6px;height:6px;background:#39c98e}
-@media (prefers-reduced-motion: no-preference){.term .bar .lv i{animation:pulse 1.6s infinite}}
-@keyframes pulse{50%{opacity:.3}}
-.term .scr{padding:16px 16px 18px;font-family:var(--mono);font-size:12.3px;line-height:1.85;min-height:328px;display:flex;flex-direction:column}
-.tl-line{display:flex;gap:9px;align-items:baseline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero{padding:92px 0 84px;border-top:0}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:64px;align-items:center}
+@media (max-width:940px){.hero .in{grid-template-columns:minmax(0,1fr);gap:44px}}
+.hero h1{font:400 clamp(38px,5.4vw,62px)/1.03 var(--serif);letter-spacing:-.018em;margin:20px 0 22px;text-wrap:balance}
+.hero h1 em{font-style:italic;color:var(--accent);position:relative;white-space:nowrap}
+.hero h1 em::after{content:"";position:absolute;left:0;right:0;bottom:.06em;height:1px;background:color-mix(in srgb,var(--accent) 45%,transparent)}
+.hero p.sub{font-size:18px;line-height:1.6;color:var(--ink2);max-width:54ch;margin:0 0 32px}
+.cta{display:flex;gap:11px;flex-wrap:wrap;align-items:center}
+.microcopy{margin:18px 0 0;font-family:var(--mono);font-size:11.5px;letter-spacing:.02em;color:var(--ink3)}
+/* instrument terminal — dark in both themes */
+.term{background:var(--term);border:1px solid rgba(232,229,219,.13);border-radius:var(--r-lg);box-shadow:var(--lift);overflow:hidden;color:var(--term-ink)}
+.term .bar{display:flex;align-items:center;gap:7px;padding:12px 15px;border-bottom:1px solid var(--term-line);background:rgba(255,255,255,.015)}
+.term .bar i{width:8px;height:8px;border-radius:2px;background:#33302a;display:block}
+.term .bar .ttl{margin-left:8px;font:500 10px var(--mono);letter-spacing:.24em;color:#8c867a;text-transform:uppercase}
+.term .bar .lv{margin-left:auto;display:flex;align-items:center;gap:6px;font:600 9.5px var(--mono);letter-spacing:.18em;color:#57a97b}
+.term .bar .lv i{width:6px;height:6px;border-radius:99px;background:#57a97b}
+@media (prefers-reduced-motion: no-preference){.term .bar .lv i{animation:pulse 1.8s infinite}}
+@keyframes pulse{50%{opacity:.28}}
+.term .scr{padding:17px 17px 19px;font-family:var(--mono);font-size:12.2px;line-height:1.9;min-height:334px;display:flex;flex-direction:column}
+.tl-line{display:flex;gap:10px;align-items:baseline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-line .t{color:var(--term-mut);flex:none}
-.tl-line .v{flex:none;font-weight:700;font-size:10px;letter-spacing:.1em;padding:1px 7px;border-radius:4px}
-.v.ok{color:#3ddc97;background:rgba(27,175,122,.14)}
-.v.hold{color:#f97316;background:rgba(201,133,0,.16)}
-.v.deny{color:#ff7b72;background:rgba(208,59,59,.16)}
-.v.sys{color:#7ab3f2;background:rgba(57,135,229,.14)}
+.tl-line .v{flex:none;font-weight:600;font-size:9.5px;letter-spacing:.13em;padding:2px 7px;border-radius:3px}
+.v.ok{color:#5cc98f;background:rgba(46,175,122,.13)}
+.v.hold{color:#e0a14a;background:rgba(201,133,0,.15)}
+.v.deny{color:#e08476;background:rgba(208,59,59,.15)}
+.v.sys{color:#7aa5df;background:rgba(57,135,229,.13)}
 .tl-line .c{overflow:hidden;text-overflow:ellipsis;color:var(--term-ink)}
 .tl-line .c .mut{color:var(--term-mut)}
-.gate{margin:10px 0 4px;border:1px solid rgba(245,184,61,.35);background:rgba(201,133,0,.08);border-radius:10px;padding:12px 14px}
-.gate .g1{display:flex;align-items:center;gap:9px;font-size:11px;letter-spacing:.1em;color:#f97316;font-weight:700}
-.gate .g2{margin:8px 0 4px;color:var(--term-ink);white-space:normal}
-.gate .rs{color:#98a4b3;font-size:11.5px;white-space:normal}
-.gate .gb{display:flex;gap:9px;margin-top:11px;align-items:center}
-.gate .gb button{font:600 12px var(--mono);border-radius:7px;padding:6px 14px;border:1px solid transparent}
-.gate .ap{background:#22c55e;color:#08130e}
-.gate .dn{background:none;border-color:rgba(255,123,114,.5)!important;color:#ff7b72}
-.gate .cd{margin-left:auto;color:#98a4b3;font-size:11px}
-.caption{text-align:center;font-size:12px;color:var(--ink3);margin-top:12px}
-.caption a{color:var(--ink2)}
-/* ============ strip ============ */
-.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface)}
-.strip .in{display:flex;gap:10px 26px;align-items:center;justify-content:center;flex-wrap:wrap;padding:18px 24px;max-width:1100px;margin:0 auto}
-.strip .lb{font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--ink3)}
-.strip .tag{font-family:var(--mono);font-size:12.5px;color:var(--ink2)}
-/* ============ stats ============ */
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.gate{margin:11px 0 4px;border:1px solid rgba(224,161,74,.34);background:rgba(201,133,0,.07);border-radius:7px;padding:13px 14px}
+.gate .g1{display:flex;align-items:center;gap:8px;font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#e0a14a}
+.gate .g2{margin:9px 0 4px;color:var(--term-ink);white-space:normal;font-size:12.5px}
+.gate .rs{color:#9a9488;font-size:11.5px;line-height:1.5;white-space:normal}
+.gate .gb{display:flex;gap:9px;margin-top:12px;align-items:center}
+.gate .gb button{font:600 11.5px var(--mono);letter-spacing:.06em;border-radius:4px;padding:6px 14px;border:1px solid transparent}
+.gate .ap{background:#3faf74;color:#07130d}
+.gate .dn{background:none;border-color:rgba(224,132,118,.5)!important;color:#e08476}
+.gate .cd{margin-left:auto;color:#9a9488;font-size:10.5px;letter-spacing:.04em}
+.caption{text-align:center;font-size:12.5px;color:var(--ink3);margin-top:14px;line-height:1.5}
+.caption b{color:var(--ink2);font-weight:600}
+.caption a{color:var(--accent);text-decoration:none}
+.caption a:hover{text-decoration:underline}
+/* ============ trust strip ============ */
+.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card)}
+.strip .in{display:flex;gap:0;align-items:stretch;flex-wrap:wrap;max-width:1120px;margin:0 auto}
+.strip .lb{font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink3);padding:16px 24px;border-right:1px solid var(--line-2);display:flex;align-items:center;white-space:nowrap}
+.strip .tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:16px 28px}
+.strip .tag{font-family:var(--mono);font-size:12px;color:var(--ink2);letter-spacing:.01em}
+@media (max-width:640px){.strip .lb{border-right:0;padding-bottom:4px}.strip .tags{padding-top:6px}}
+/* ============ stats — ruled data block ============ */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--card)}
 @media (max-width:760px){.stats{grid-template-columns:1fr}}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:22px 22px 18px}
-.stat .n{font-family:var(--mono);font-size:38px;font-weight:700;letter-spacing:-.02em;line-height:1}
-.stat .n sup{font-size:14px;color:var(--ink3);font-weight:400}
-.stat p{margin:10px 0 0;color:var(--ink2);font-size:13.5px}
-.fnote{font-size:12px;color:var(--ink3);margin-top:18px}
+.stat{padding:30px 28px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+@media (max-width:760px){.stat{border-left:0;border-top:1px solid var(--line)}.stat:first-child{border-top:0}}
+.stat .n{font-family:var(--serif);font-size:52px;font-weight:400;letter-spacing:-.02em;line-height:1;color:var(--ink);font-feature-settings:"tnum"}
+.stat .n sup{font-size:19px;color:var(--ink3);font-weight:400;vertical-align:super;margin-left:1px}
+.stat p{margin:16px 0 0;color:var(--ink2);font-size:13.5px;line-height:1.55;max-width:34ch}
+.fnote{font-size:12px;color:var(--ink3);margin-top:22px;line-height:1.6}
 .fnote a{color:var(--ink2)}
+.fnote a:hover{color:var(--ink)}
 /* ============ layers ============ */
-.layers{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:860px){.layers{grid-template-columns:1fr}}
-.layer{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;box-shadow:var(--shadow)}
-.layer .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;font-weight:700;color:var(--accent)}
-.layer h3{font-family:var(--disp);font-size:19.5px;margin:8px 0 8px;letter-spacing:-.015em;font-weight:600}
-.layer p{color:var(--ink2);font-size:14px;margin:0 0 18px}
-.layer ul{margin:0 0 20px;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
-.layer li{display:flex;gap:10px;font-size:13.5px;color:var(--ink2)}
-.layer li::before{content:"";width:5px;height:5px;border-radius:99px;background:var(--accent);flex:none;margin-top:8px}
-.mock{border:1px solid var(--line);border-radius:10px;background:var(--raised);padding:12px;display:flex;flex-direction:column;gap:8px}
-.mrow{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-family:var(--mono);font-size:11px;color:var(--ink2)}
-.mrow .st{width:7px;height:7px;border-radius:99px;flex:none}
-.mrow .e{margin-left:auto;font-size:9.5px;letter-spacing:.1em;font-weight:700}
+.layer{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:30px}
+.tag{font-family:var(--mono);font-size:10px;letter-spacing:.18em;font-weight:600;color:var(--ink3);text-transform:uppercase;display:inline-flex;align-items:center}
+.layer h3{font-family:var(--serif);font-size:22px;font-weight:500;margin:14px 0 10px;letter-spacing:-.01em;line-height:1.2}
+.layer p{color:var(--ink2);font-size:14.5px;margin:0 0 20px}
+.layer p b{color:var(--ink);font-weight:600}
+.layer ul{margin:0 0 22px;padding:0;list-style:none;display:flex;flex-direction:column;gap:11px}
+.layer li{display:flex;gap:11px;font-size:13.5px;line-height:1.55;color:var(--ink2)}
+.layer li::before{content:"";width:6px;height:1px;background:var(--accent);flex:none;margin-top:10px}
+.layer li em{font-style:italic;color:var(--ink)}
+.pill{background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);border-radius:99px;padding:2px 9px;margin-left:8px;font-size:9px;letter-spacing:.12em}
+.mock{border:1px solid var(--line);border-radius:var(--r);background:var(--paper-2);padding:12px;display:flex;flex-direction:column;gap:8px}
+.mrow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:9px 11px;font-family:var(--mono);font-size:11px;color:var(--ink2)}
+.mrow .st{width:6px;height:6px;border-radius:99px;flex:none}
+.mrow .e{margin-left:auto;font-size:9px;letter-spacing:.13em;font-weight:600}
 /* ============ lifecycle ============ */
-.flow{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:8px 0 14px}
-.fnode{flex:1;min-width:128px;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;padding:0 8px}
-.fnode:not(:last-child)::after{content:"";position:absolute;top:17px;left:calc(50% + 26px);width:calc(100% - 52px);border-top:1.5px dashed var(--line)}
-.fnode .ic{width:36px;height:36px;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--ink2);position:relative;z-index:1}
-.fnode.a .ic{border-color:var(--accent);color:var(--accent)}
-.fnode .nm{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;margin-top:10px;font-weight:700}
-.fnode .ds{font-size:11.5px;color:var(--ink3);margin-top:3px;max-width:150px}
-.branch{display:flex;justify-content:center;gap:10px;margin-top:8px;flex-wrap:wrap}
-.branch .b{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;font-weight:700;padding:2px 8px;border-radius:4px}
+.flowwrap{margin-top:52px;border-top:1px solid var(--line);padding-top:30px}
+.flow{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:12px 0 6px}
+.fnode{flex:1;min-width:134px;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;padding:0 10px}
+.fnode:not(:last-child)::after{content:"";position:absolute;top:18px;left:calc(50% + 26px);width:calc(100% - 52px);border-top:1px dashed var(--line)}
+.fnode .ic{width:38px;height:38px;border-radius:99px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink3);position:relative;z-index:1}
+.fnode.a .ic{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.fnode .nm{font-family:var(--mono);font-size:10px;letter-spacing:.15em;margin-top:13px;font-weight:600;color:var(--ink)}
+.fnode .ds{font-size:11.5px;color:var(--ink3);margin-top:5px;max-width:150px;line-height:1.45}
+.branch{display:flex;justify-content:center;gap:7px;margin-top:10px;flex-wrap:wrap}
+.branch .b{font-family:var(--mono);font-size:9px;letter-spacing:.1em;font-weight:600;padding:2px 8px;border-radius:3px}
 .b.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
-.b.hold{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
-.b.deny{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.b.hold{color:var(--hold);background:color-mix(in srgb,var(--hold) 14%,transparent)}
+.b.deny{color:var(--deny);background:color-mix(in srgb,var(--deny) 12%,transparent)}
 /* ============ steps ============ */
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 @media (max-width:860px){.steps{grid-template-columns:1fr}}
-.step{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:22px}
-.step .k{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:700;letter-spacing:.14em}
-.step h4{margin:8px 0 8px;font-size:15px}
-.step p{margin:0 0 14px;font-size:13.5px;color:var(--ink2)}
-.code{background:var(--term);color:var(--term-ink);border-radius:9px;padding:12px 14px;font-family:var(--mono);font-size:11.8px;line-height:1.7;overflow-x:auto;white-space:pre}
+.step{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px}
+.step .k{font-family:var(--mono);font-size:10px;color:var(--ink3);font-weight:600;letter-spacing:.18em;text-transform:uppercase}
+.step h4{font-family:var(--serif);font-weight:500;margin:12px 0 9px;font-size:18px;letter-spacing:-.005em}
+.step p{margin:0 0 16px;font-size:13.5px;line-height:1.55;color:var(--ink2)}
+.code{background:var(--term);color:var(--term-ink);border-radius:var(--r);padding:13px 15px;font-family:var(--mono);font-size:11.6px;line-height:1.75;overflow-x:auto;white-space:pre;border:1px solid rgba(232,229,219,.08)}
 .code .cm{color:var(--term-mut)}
-.code .g{color:#3ddc97}.code .y{color:#f97316}.code .b{color:#7ab3f2}
+.code .g{color:#5cc98f}.code .y{color:#e0a14a}.code .b{color:#7aa5df}
 /* ============ feature grid ============ */
-.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--card)}
 @media (max-width:860px){.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:620px){.feats{grid-template-columns:1fr}}
-.feat{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:20px}
-.feat h4{margin:0 0 6px;font-size:14px;display:flex;gap:9px;align-items:center}
+.feat{padding:26px 24px;border-left:1px solid var(--line-2);border-top:1px solid var(--line-2)}
+.feat h4{font-family:var(--sans);font-weight:600;margin:0 0 8px;font-size:14.5px;display:flex;gap:10px;align-items:center;letter-spacing:-.005em}
 .feat h4 svg{color:var(--accent);flex:none}
-.feat p{margin:0;font-size:13px;color:var(--ink2)}
+.feat h4 small{font-size:9px;color:var(--accent);letter-spacing:.14em;font-weight:600;font-family:var(--mono)}
+.feat p{margin:0;font-size:13px;line-height:1.55;color:var(--ink2)}
+.feat em{font-style:italic;color:var(--ink)}
 /* ============ pricing ============ */
-.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:34px}
+.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:8px}
 @media (max-width:960px){.plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:620px){.plans{grid-template-columns:1fr}}
-.plan{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:22px;display:flex;flex-direction:column}
-.plan.hot{border-color:var(--accent);box-shadow:var(--shadow)}
-.plan .nm{font-family:var(--mono);font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--ink3);text-transform:uppercase}
+.plan{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:26px 24px;display:flex;flex-direction:column;position:relative}
+.plan.hot{border-color:var(--ink);box-shadow:var(--shadow)}
+.plan.hot::before{content:"Most popular";position:absolute;top:-1px;right:20px;transform:translateY(-50%);background:var(--ink);color:var(--paper);font:600 9px var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:4px 9px;border-radius:99px}
+.plan .nm{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;font-weight:600;color:var(--ink3);text-transform:uppercase}
 .plan.hot .nm{color:var(--accent)}
-.plan .pr{font-family:var(--mono);font-size:26px;font-weight:700;margin:10px 0 2px}
-.plan .pr small{font-size:12px;color:var(--ink3);font-weight:400}
-.plan .for{font-size:12.5px;color:var(--ink3);margin-bottom:14px}
-.plan ul{margin:0 0 18px;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--ink2)}
-.plan li::before{content:"— ";color:var(--accent)}
+.plan .pr{font-family:var(--serif);font-size:34px;font-weight:400;margin:14px 0 2px;letter-spacing:-.02em;color:var(--ink)}
+.plan .pr small{font-family:var(--mono);font-size:12px;color:var(--ink3);font-weight:400;letter-spacing:0}
+.plan .for{font-size:12.5px;color:var(--ink3);margin-bottom:18px;min-height:2.6em}
+.plan ul{margin:0 0 22px;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.45;color:var(--ink2)}
+.plan li{display:flex;gap:9px}
+.plan li::before{content:"";width:5px;height:1px;background:var(--accent);flex:none;margin-top:9px}
 .plan .btn{margin-top:auto;justify-content:center}
-.billtoggle{display:inline-flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:4px;margin:0 0 22px}
-.billtoggle .bt{border:0;background:none;border-radius:8px;padding:8px 16px;font-size:13.5px;font-weight:600;color:var(--ink2)}
-.billtoggle .bt.on{background:var(--accent);color:var(--accent-ink)}
-.billtoggle .bt .save{font-size:11px;font-weight:700;color:var(--ok);margin-left:5px}
-.billtoggle .bt.on .save{color:#fff}
-.psave{font-size:12px;color:var(--ok);font-weight:600;margin:-8px 0 6px;min-height:0}
-/* contact */
-.contact-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
+.billwrap{display:flex;align-items:center;gap:16px;margin:0 0 30px;flex-wrap:wrap}
+.billtoggle{display:inline-flex;gap:3px;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--r);padding:3px}
+.billtoggle .bt{border:0;background:none;border-radius:3px;padding:8px 16px;font:600 13px var(--sans);color:var(--ink2);transition:color .15s,background .15s}
+.billtoggle .bt.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.billtoggle .bt .save{font-family:var(--mono);font-size:10px;font-weight:600;color:var(--ok);margin-left:6px;letter-spacing:.03em}
+.psave{font-family:var(--mono);font-size:11px;color:var(--ok);font-weight:500;margin:-10px 0 8px;min-height:0;letter-spacing:.01em}
+/* ============ contact ============ */
+.contact-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:start}
 @media (max-width:820px){.contact-grid{grid-template-columns:1fr}}
-.cform{display:flex;flex-direction:column;gap:14px;position:relative}
-.cform label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
-.cform .opt{font-weight:400;color:var(--ink3)}
-.cform input,.cform textarea{font:inherit;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 12px;outline:0;resize:vertical}
-.cform input:focus,.cform textarea:focus{border-color:var(--accent)}
-.cform .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cform{display:flex;flex-direction:column;gap:16px;position:relative}
+.cform label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;color:var(--ink2);font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.cform .opt{font-weight:400;color:var(--ink3);text-transform:none;letter-spacing:0}
+.cform input,.cform textarea{font:400 15px var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;outline:0;resize:vertical;transition:border-color .15s,box-shadow .15s}
+.cform input::placeholder,.cform textarea::placeholder{color:var(--ink3)}
+.cform input:focus,.cform textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.cform .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:520px){.cform .row2{grid-template-columns:1fr}}
-.cform .btn{align-self:flex-start;margin-top:2px}
-.cmsg{font-size:13px;font-weight:600;min-height:0}
-.cmsg.ok{color:var(--ok)}.cmsg.err{color:var(--bad)}
-.cside{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px;display:flex;flex-direction:column;gap:16px}
-.cside .crow{display:flex;flex-direction:column;gap:3px}
-.cside .ck{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.cform .btn{align-self:flex-start;margin-top:4px}
+.cmsg{font-size:13px;font-weight:500;min-height:0}
+.cmsg.ok{color:var(--ok)}.cmsg.err{color:var(--deny)}
+.cside{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:26px;display:flex;flex-direction:column;gap:20px}
+.cside .crow{display:flex;flex-direction:column;gap:5px}
+.cside .ck{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
 .cside a{font-size:14.5px;font-weight:600;color:var(--accent);text-decoration:none}
 .cside a:hover{text-decoration:underline}
 /* ============ faq ============ */
-.faq{max-width:760px}
-.faq details{border-bottom:1px solid var(--line);padding:4px 0}
-.faq summary{cursor:pointer;padding:15px 0;font-weight:600;font-size:14.5px;list-style:none;display:flex;align-items:center}
+.faq{max-width:780px}
+.faq details{border-bottom:1px solid var(--line)}
+.faq details:first-child{border-top:1px solid var(--line)}
+.faq summary{cursor:pointer;padding:19px 0;font-weight:500;font-size:16px;font-family:var(--serif);list-style:none;display:flex;align-items:center;gap:16px;letter-spacing:-.005em}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";margin-left:auto;font-family:var(--mono);color:var(--ink3);font-size:16px}
+.faq summary::after{content:"+";margin-left:auto;font-family:var(--mono);color:var(--ink3);font-size:17px;font-weight:400;transition:transform .2s}
 .faq details[open] summary::after{content:"–"}
-.faq .a{padding:0 0 16px;color:var(--ink2);font-size:14px;max-width:65ch}
-/* ============ cta / footer ============ */
-.ctaband{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.ctaband .in{max-width:1100px;margin:0 auto;padding:66px 24px;text-align:center}
-.ctaband h2{font-family:var(--disp);font-size:clamp(23px,3.2vw,31px);margin:0 0 12px;letter-spacing:-.015em;text-wrap:balance}
-.ctaband p{color:var(--ink2);margin:0 0 26px}
-footer{padding:34px 0 44px;color:var(--ink3);font-size:12.5px}
-footer .in{display:flex;gap:18px;align-items:center;flex-wrap:wrap;max-width:1100px;margin:0 auto;padding:0 24px}
+.faq .a{padding:0 0 20px;color:var(--ink2);font-size:14.5px;line-height:1.65;max-width:68ch}
+.faq .a em{font-style:italic;color:var(--ink)}
+/* ============ cta band ============ */
+.ctaband{background:var(--ink);color:var(--paper);border-top:1px solid var(--ink)}
+.ctaband .in{max-width:1120px;margin:0 auto;padding:82px 32px;text-align:center}
+.ctaband h2{font-family:var(--serif);font-weight:400;font-size:clamp(28px,3.6vw,42px);margin:0 0 16px;letter-spacing:-.015em;line-height:1.14;text-wrap:balance;color:var(--paper)}
+@media (prefers-color-scheme:dark){.ctaband h2{color:var(--ink)}}
+:root[data-theme="dark"] .ctaband h2{color:var(--ink)}
+.ctaband p{color:color-mix(in srgb,var(--paper) 72%,transparent);margin:0 0 30px;font-size:16px;max-width:56ch;margin-left:auto;margin-right:auto;line-height:1.6}
+@media (prefers-color-scheme:dark){.ctaband p{color:var(--ink2)}}
+:root[data-theme="dark"] .ctaband p{color:var(--ink2)}
+.ctaband .btn{border-color:color-mix(in srgb,var(--paper) 26%,transparent);background:transparent;color:var(--paper)}
+.ctaband .btn:hover{background:color-mix(in srgb,var(--paper) 10%,transparent);border-color:color-mix(in srgb,var(--paper) 45%,transparent)}
+.ctaband .btn.pri{background:var(--paper);border-color:var(--paper);color:var(--ink)}
+.ctaband .btn.pri:hover{background:#fff}
+@media (prefers-color-scheme:dark){
+  .ctaband .btn{border-color:var(--line);color:var(--ink)}
+  .ctaband .btn.pri{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+}
+:root[data-theme="dark"] .ctaband .btn{border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .ctaband .btn.pri{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+/* ============ footer ============ */
+footer{padding:44px 0 56px;color:var(--ink3);font-size:12.5px;border-top:1px solid var(--line-2)}
+footer .in{display:flex;gap:20px;align-items:center;flex-wrap:wrap;max-width:1120px;margin:0 auto;padding:0 32px}
+@media (max-width:640px){footer .in{padding:0 20px}}
 footer a{color:var(--ink2);text-decoration:none}
 footer a:hover{color:var(--ink)}
 footer .sp{flex:1}
-@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+footer .fmono{font-family:var(--mono);letter-spacing:.02em}
+/* ============ responsive rhythm ============ */
+@media (max-width:640px){
+  .sec{padding:64px 0}
+  .hero{padding:52px 0 48px}
+  .hero p.sub{font-size:16px}
+  .cta .btn{width:100%;justify-content:center}
+  .term .scr{min-height:260px;font-size:11.3px}
+  .stat .n{font-size:44px}
+  .ctaband .in{padding:58px 20px}
+}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 <!--/GC:KEEP-->
 </head>
 <body>
 
 <nav class="nav"><div class="in">
-  <a class="logo" href="#"><span class="bx" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 32 32" fill="none"><path d="M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" fill="none"/><path d="m12 15.6 2.9 2.9 5.2-5.9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span><b class="wm">Eph<svg class="wo" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 8.5A9 9 0 1 0 21 12" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/></svg>r</b></a>
+  <a class="logo" href="#"><span class="bx" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 32 32" fill="none"><path d="M16 4.4 25.6 8v6.9c0 6-3.9 10.1-9.6 12.7C10.3 25 6.4 20.9 6.4 14.9V8Z" stroke="#faf8f3" stroke-width="2.4" stroke-linejoin="round" fill="none"/><path d="m12 15.6 2.9 2.9 5.2-5.9" stroke="#faf8f3" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span><b class="wm">Eph<svg class="wo" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 8.5A9 9 0 1 0 21 12" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/></svg>r</b></a>
   <a class="lnk" href="#problem">Why</a>
   <a class="lnk" href="#product">Product</a>
   <a class="lnk" href="#how">How it works</a>
@@ -272,20 +338,20 @@ footer .sp{flex:1}
   <a class="lnk" href="#pricing">Pricing</a>
   <a class="lnk" href="#contact">Contact</a>
   <a class="lnk" href="#faq">FAQ</a>
-  <a class="lnk signin" href="tower-live.html" style="font-weight:600;color:var(--ink)">Sign in</a>
-  <a class="btn pri" href="app.html" style="padding:8px 16px;font-size:13px">Open live demo</a>
+  <a class="lnk signin" href="tower-live.html">Sign in</a>
+  <a class="btn pri" href="app.html" style="padding:8px 15px;font-size:13px">Open live demo</a>
 </div></nav>
 
 <header class="hero"><div class="wrap in">
   <div>
-    <span class="eyebrow">AI agent governance · Human-in-the-loop</span>
-    <h1>Control every AI agent before it touches <span class="hl">production</span>.</h1>
+    <div class="kicker"><span class="idx">A0</span> AI agent governance · human-in-the-loop</div>
+    <h1>Control every AI agent before it touches <em>production</em>.</h1>
     <p class="sub">Ephor is the identity and policy layer for AI agents. Every action from every agent — Claude Code, LangGraph, CrewAI, your internal bots — flows through one gate: risk-scored, policy-checked, human-approved when it matters, and recorded in a tamper-evident audit chain.</p>
     <div class="cta">
       <a class="btn pri" href="tower-live.html">Start free — create your company</a>
-      <a class="btn" href="app.html">Watch the live demo</a>
+      <a class="btn" href="app.html">Watch the live demo <span class="ar" aria-hidden="true">→</span></a>
     </div>
-    <p style="margin:14px 0 0;font-size:12.5px;color:var(--ink3)">14-day pilot · no card · your agents connect with one command</p>
+    <p class="microcopy">14-day pilot · no card · agents connect with one command</p>
   </div>
   <div>
     <div class="term" id="term">
@@ -298,30 +364,28 @@ footer .sp{flex:1}
 
 <div class="strip"><div class="in">
   <span class="lb">Any agent · any system</span>
-  <span class="tag">Kubernetes</span><span class="tag">GitHub</span><span class="tag">AWS · Terraform</span><span class="tag">Databases</span><span class="tag">Slack</span><span class="tag">any MCP server</span><span class="tag">Claude Code</span><span class="tag">LangGraph · CrewAI</span>
+  <div class="tags"><span class="tag">Kubernetes</span><span class="tag">GitHub</span><span class="tag">AWS · Terraform</span><span class="tag">Databases</span><span class="tag">Slack</span><span class="tag">any MCP server</span><span class="tag">Claude Code</span><span class="tag">LangGraph · CrewAI</span></div>
 </div></div>
 
 <section class="sec" id="problem"><div class="wrap">
-  <span class="eyebrow">The problem</span>
-  <h2>Agents got credentials. Nobody built the control layer.</h2>
+  <div class="kicker"><span class="idx">01</span> The problem</div>
+  <h2>Agents got credentials. Nobody built the <em>control layer.</em></h2>
   <p class="lede">AI agents are already operating production systems — merging code, scaling clusters, touching databases, messaging customers. They're autonomous and non-deterministic, and most teams can't answer the basic questions: <em>which agent is allowed to do what, what exactly did it do, and who said it could?</em></p>
   <div class="stats">
-    <div class="stat"><div class="n num">82<sup>%</sup></div><p>of container workloads in production now run on Kubernetes — it's where agents act.</p></div>
-    <div class="stat"><div class="n num">66<sup>%</sup></div><p>of organizations serving generative AI run it on Kubernetes — and increasingly let agents operate it.</p></div>
-    <div class="stat"><div class="n num">0</div><p>established tools that gate, approve, and record agent actions across frameworks. That's the category we're building.</p></div>
+    <div class="stat"><div class="n">82<sup>%</sup></div><p>of container workloads in production now run on Kubernetes — it's where agents act.</p></div>
+    <div class="stat"><div class="n">66<sup>%</sup></div><p>of organizations serving generative AI run it on Kubernetes — and increasingly let agents operate it.</p></div>
+    <div class="stat"><div class="n">0</div><p>established tools that gate, approve, and record agent actions across frameworks. That's the category we're building.</p></div>
   </div>
   <p class="fnote">Sources: <a href="https://www.cncf.io/blog/2026/03/05/the-great-migration-why-every-ai-platform-is-converging-on-kubernetes/">CNCF — The Great Migration (2026)</a> · <a href="https://www.tigera.io/blog/2026-the-rise-of-ai-agents/">Tigera — The Rise of AI Agents (2026)</a> · <a href="https://kubernetes.io/blog/2026/03/20/running-agents-on-kubernetes-with-agent-sandbox/">Kubernetes — Agent Sandbox (2026)</a></p>
 </div></section>
 
-<hr class="hr">
-
 <section class="sec" id="product"><div class="wrap">
-  <span class="eyebrow">One control plane, two layers</span>
-  <h2>Run them. Govern them. Same pane of glass.</h2>
+  <div class="kicker"><span class="idx">02</span> One control plane, two layers</div>
+  <h2>Run them. Govern them. <em>Same pane of glass.</em></h2>
   <p class="lede">You wouldn't run containers without a scheduler and RBAC. Ephor gives agents the same two things: a place to run safely, and rules for what they're allowed to do.</p>
   <div class="layers">
     <div class="layer">
-      <span class="tag">LAYER 01 — GOVERN</span>
+      <span class="tag">Layer 01 — Govern</span>
       <h3>The approval gate &amp; flight recorder</h3>
       <p>Every action an agent proposes — through the MCP gateway or admission webhook — is risk-scored and evaluated against your policies before it touches any system.</p>
       <ul>
@@ -330,13 +394,13 @@ footer .sp{flex:1}
         <li>The flight recorder is a tamper-evident hash chain: the action, the agent's <em>reasoning</em>, the policy trace, the human decision — provable to an auditor.</li>
       </ul>
       <div class="mock" aria-hidden="true">
-        <div class="mrow"><span class="st" style="background:var(--warn)"></span>claude-sre · kubectl delete deploy/payments-api<span class="e" style="color:var(--warn)">HOLD</span></div>
+        <div class="mrow"><span class="st" style="background:var(--hold)"></span>claude-sre · kubectl delete deploy/payments-api<span class="e" style="color:var(--hold)">HOLD</span></div>
         <div class="mrow"><span class="st" style="background:var(--ok)"></span>kubectl-ai · kubectl get pods -n checkout<span class="e" style="color:var(--ok)">CLEARED</span></div>
-        <div class="mrow"><span class="st" style="background:var(--bad)"></span>deploy-bot · kubectl get secret stripe-api-key<span class="e" style="color:var(--bad)">DENIED</span></div>
+        <div class="mrow"><span class="st" style="background:var(--deny)"></span>deploy-bot · kubectl get secret stripe-api-key<span class="e" style="color:var(--deny)">DENIED</span></div>
       </div>
     </div>
     <div class="layer">
-      <span class="tag">LAYER 02 — RUN <span style="background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;font-size:9.5px">ON THE ROADMAP</span></span>
+      <span class="tag">Layer 02 — Run <span class="pill">On the roadmap</span></span>
       <h3>The Agent Sandbox fleet manager</h3>
       <p><b>Coming soon — in active development.</b> On the new Kubernetes <b>Agent Sandbox</b> API from SIG Apps: a declarative runtime for stateful agents, managed like any other workload.</p>
       <ul>
@@ -346,15 +410,15 @@ footer .sp{flex:1}
       </ul>
       <div class="mock" aria-hidden="true">
         <div class="mrow"><span class="st" style="background:var(--ok)"></span>claude-sre-tools · code-exec-v1 · gVisor<span class="e" style="color:var(--ok)">RUNNING</span></div>
-        <div class="mrow"><span class="st" style="background:var(--warn)"></span>cost-sim-batch · python-tools-v3 · idle 18m<span class="e" style="color:var(--warn)">IDLE</span></div>
+        <div class="mrow"><span class="st" style="background:var(--hold)"></span>cost-sim-batch · python-tools-v3 · idle 18m<span class="e" style="color:var(--hold)">IDLE</span></div>
         <div class="mrow"><span class="st" style="background:var(--ink3)"></span>browser-checks · browser-use-v2<span class="e" style="color:var(--ink3)">SCALED TO 0</span></div>
       </div>
     </div>
   </div>
 
-  <div style="margin-top:46px">
-    <span class="eyebrow">Every action, one lifecycle</span>
-    <div class="flow" style="margin-top:18px">
+  <div class="flowwrap">
+    <div class="kicker"><span class="idx">→</span> Every action, one lifecycle</div>
+    <div class="flow">
       <div class="fnode"><span class="ic">01</span><span class="nm">PROPOSED</span><span class="ds">agent asks via MCP proxy or webhook</span></div>
       <div class="fnode a"><span class="ic">02</span><span class="nm">POLICY CHECK</span><span class="ds">first matching rule decides</span>
         <div class="branch"><span class="b ok">CLEAR</span><span class="b hold">HOLD</span><span class="b deny">DENY</span></div></div>
@@ -365,40 +429,36 @@ footer .sp{flex:1}
   </div>
 </div></section>
 
-<hr class="hr">
-
 <section class="sec" id="how"><div class="wrap">
-  <span class="eyebrow">How it works</span>
-  <h2>Point your agents at the gate. They keep working. You start seeing.</h2>
+  <div class="kicker"><span class="idx">03</span> How it works</div>
+  <h2>Point your agents at the gate. They keep working. <em>You start seeing.</em></h2>
   <p class="lede">Ephor is an MCP gateway. Agents connect through it instead of straight to their tools — no code changes on the agent side. Run it locally next to one agent, or host it once and connect a whole fleet over the network.</p>
   <div class="steps">
-    <div class="step"><span class="k">STEP 1</span><h4>Create the agent's identity</h4><p>Name it, set its trust level, tick the systems it may touch. From the console — all buttons.</p>
+    <div class="step"><span class="k">Step 1</span><h4>Create the agent's identity</h4><p>Name it, set its trust level, tick the systems it may touch. From the console — all buttons.</p>
       <div class="code"><span class="cm"># in the Tower</span>
 <span class="b">agent:</span> payments-copilot
 <span class="b">trust:</span> <span class="y">guarded</span>
 <span class="b">systems:</span> github, postgres, k8s</div></div>
-    <div class="step"><span class="k">STEP 2</span><h4>Connect it — one line</h4><p>Local (stdio) or hosted (HTTP + token). Paste into Claude Code, Desktop, Cursor, or any MCP client.</p>
+    <div class="step"><span class="k">Step 2</span><h4>Connect it — one line</h4><p>Local (stdio) or hosted (HTTP + token). Paste into Claude Code, Desktop, Cursor, or any MCP client.</p>
       <div class="code"><span class="cm"># hosted: connect over the network</span>
 claude mcp add ephor \
   --transport http <span class="b">https://gc.you.com/mcp</span> \
   --header <span class="y">"Authorization: Bearer …"</span></div></div>
-    <div class="step"><span class="k">STEP 3</span><h4>Approve from anywhere</h4><p>Risky actions ping you; everything is scored and recorded either way.</p>
+    <div class="step"><span class="k">Step 3</span><h4>Approve from anywhere</h4><p>Risky actions ping you; everything is scored and recorded either way.</p>
       <div class="code"><span class="cm"># slack / console</span>
-<span class="y">⚠ HOLD · risk 85</span> payments-copilot:
+<span class="y">HOLD · risk 85</span> payments-copilot:
 DROP customer record cus_4813
 <span class="g">[Approve]</span>  <span class="cm">[Deny]</span></div></div>
   </div>
 </div></section>
 
-<hr class="hr">
-
 <section class="sec" id="security"><div class="wrap">
-  <span class="eyebrow">Architecture · Security</span>
-  <h2>Your credentials never leave your infrastructure.</h2>
+  <div class="kicker"><span class="idx">04</span> Architecture · security</div>
+  <h2>Your credentials never leave <em>your infrastructure.</em></h2>
   <p class="lede">The gateway runs inside <em>your</em> perimeter — on the laptop or server right next to your agents. Your tokens, keys, and kubeconfigs stay in your config files on your hardware, and execution goes straight from your gateway to your systems. We can't touch them, and neither can anyone who breaches us.</p>
   <div class="layers">
     <div class="layer">
-      <span class="tag">RUNS ON YOUR SIDE — THE DATA PLANE</span>
+      <span class="tag">Runs on your side — the data plane</span>
       <h3>Where the work happens</h3>
       <ul>
         <li>The gateway process — launched with one command, next to your agents.</li>
@@ -407,7 +467,7 @@ DROP customer record cus_4813
       </ul>
     </div>
     <div class="layer">
-      <span class="tag">RUNS IN OUR CLOUD — THE CONTROL PLANE</span>
+      <span class="tag">Runs in our cloud — the control plane</span>
       <h3>Where the decisions live</h3>
       <ul>
         <li>The Tower console, approval queue, Slack notifications, and policies.</li>
@@ -419,29 +479,27 @@ DROP customer record cus_4813
   <p class="fnote">The same control-plane / data-plane split you already trust in GitLab runners, Buildkite agents, and Teleport — the sensitive half stays home.</p>
 </div></section>
 
-<hr class="hr">
-
 <section class="sec"><div class="wrap">
-  <span class="eyebrow">Built for the paranoid (that's a compliment)</span>
-  <h2>Everything you need to trust an autonomous system.</h2>
-  <div class="feats" style="margin-top:34px">
+  <div class="kicker"><span class="idx">05</span> Built for the paranoid <span style="color:var(--ink3);text-transform:none;letter-spacing:0">(that's a compliment)</span></div>
+  <h2>Everything you need to trust <em>an autonomous system.</em></h2>
+  <div class="feats" style="margin-top:36px">
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5 13.5 3.5v4c0 3.4-2.3 5.9-5.5 7-3.2-1.1-5.5-3.6-5.5-7v-4Z"/></svg>Per-agent trust levels</h4><p>Read-only, guarded, or autonomous — enforced at the gate, changed in one click, applied to the very next action.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1.5h5.5L13 5v9.5H4Z"/><path d="M6 8h4.5M6 10.5h4.5"/></svg>Reasoning in the record</h4><p>The flight recorder stores <em>why</em> the agent wanted the action, not just the kubectl line — the trace auditors actually ask for.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5h8M13 4.5h1M2 11.5h3M8 11.5h6"/><circle cx="11" cy="4.5" r="1.7"/><circle cx="6" cy="11.5" r="1.7"/></svg>Policy as code</h4><p>Rules are CRDs — versioned, reviewed, GitOps-friendly. The console is a viewer, not the source of truth.</p></div>
-    <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.8 14 5v6L8 14.2 2 11V5Z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>gVisor sandboxes <small style="font-size:10px;color:var(--accent);letter-spacing:.08em">ROADMAP</small></h4><p>Coming soon: agents that execute code will do it inside Agent Sandbox with kernel-level isolation — a compromised agent hits a wall, not your nodes.</p></div>
+    <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.8 14 5v6L8 14.2 2 11V5Z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>gVisor sandboxes <small>ROADMAP</small></h4><p>Coming soon: agents that execute code will do it inside Agent Sandbox with kernel-level isolation — a compromised agent hits a wall, not your nodes.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 8a6.5 6.5 0 1 1 2 4.7"/><path d="M8 4.5V8l2.5 1.5"/></svg>Explainable risk scoring</h4><p>Every action gets a 0–100 score with named factors — "destructive operation +50, production namespace +15" — that executives and auditors read at a glance.</p></div>
     <div class="feat"><h4><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="12" height="8" rx="1.5"/><path d="M5.5 13.5h5M8 10.5v3"/></svg>Any agent, any system</h4><p>The MCP gateway sits in front of whatever your agents touch — Kubernetes, GitHub, databases, Slack, internal APIs. One rulebook, one audit trail, everywhere.</p></div>
   </div>
 </div></section>
 
-<hr class="hr">
-
 <section class="sec" id="pricing"><div class="wrap">
-  <span class="eyebrow">Pricing</span>
-  <h2>Start with a free pilot. Scale when the agents do.</h2>
-  <p class="lede">Every plan starts with a <b>free 14-day pilot</b> — create your company, connect an agent, and try the full product on a real workflow. Upgrade in-app when you're ready; cancel anytime.</p>
-  <div class="billtoggle" role="group" aria-label="Billing period">
-    <button class="bt on" id="bt-month">Monthly</button><button class="bt" id="bt-year">Yearly <span class="save">save up to 44%</span></button>
+  <div class="kicker"><span class="idx">06</span> Pricing</div>
+  <h2>Start with a free pilot. <em>Scale when the agents do.</em></h2>
+  <p class="lede">Every plan starts with a <em>free 14-day pilot</em> — create your company, connect an agent, and try the full product on a real workflow. Upgrade in-app when you're ready; cancel anytime.</p>
+  <div class="billwrap">
+    <div class="billtoggle" role="group" aria-label="Billing period">
+      <button class="bt on" id="bt-month">Monthly</button><button class="bt" id="bt-year">Yearly <span class="save">save up to 44%</span></button>
+    </div>
   </div>
   <div class="plans">
     <div class="plan"><span class="nm">Starter</span><div class="pr"><span data-m="$199" data-y="$1,499">$199</span><small data-ms="/mo" data-ys="/yr">/mo</small></div><div class="psave" data-s="Save $889/yr vs monthly"></div><div class="for">First agents, small teams</div>
@@ -459,12 +517,10 @@ DROP customer record cus_4813
   </div>
 </div></section>
 
-<hr class="hr">
-
 <section class="sec" id="faq"><div class="wrap">
-  <span class="eyebrow">FAQ</span>
+  <div class="kicker"><span class="idx">07</span> FAQ</div>
   <h2>Fair questions.</h2>
-  <div class="faq" style="margin-top:26px">
+  <div class="faq" style="margin-top:30px">
     <details><summary>Doesn't a human gate defeat the point of autonomous agents?</summary><div class="a">No — it defines it. Reads and routine writes auto-clear in milliseconds; only actions you've marked risky wait for a human. Teams typically start guarded and promote agents to autonomous per-verb as trust builds. The gate is how you get <em>more</em> autonomy, safely, not less.</div></details>
     <details><summary>How is this different from K8sGPT, kagent, or Botkube?</summary><div class="a">Those tools <em>are</em> agents — they diagnose and act. Ephor is the layer that governs them (any of them, together): what they may do, what needs sign-off, and what actually happened. It's complementary — the demo cluster runs K8sGPT and a kagent agent behind the gate.</div></details>
     <details><summary>Do you get access to my credentials or my systems?</summary><div class="a">No — and not as a promise, as an architecture. The gateway runs on <em>your</em> infrastructure with your credentials in <em>your</em> config files; cleared actions execute directly from your gateway to your systems. Our control plane only receives the decision trail — the proposed action, the risk score, the policy verdict, who approved — so we can show you the queue and keep the tamper-evident audit chain. If our cloud were breached, there would be no keys to steal and no path into your clusters.</div></details>
@@ -483,10 +539,8 @@ DROP customer record cus_4813
   </div>
 </div></div>
 
-<hr class="hr">
-
 <section class="sec" id="contact"><div class="wrap">
-  <span class="eyebrow">Contact</span>
+  <div class="kicker"><span class="idx">08</span> Contact</div>
   <h2>Talk to us.</h2>
   <p class="lede">Enterprise needs, a security review, a question, or just want a hand getting set up? Send a note — it reaches the founder directly, usually answered same day.</p>
   <div class="contact-grid">
@@ -511,7 +565,7 @@ DROP customer record cus_4813
 </div></section>
 
 <footer><div class="in">
-  <span>© 2026 Ephor · All rights reserved</span>
+  <span class="fmono">© 2026 Ephor · All rights reserved</span>
   <span class="sp"></span>
   <a href="#contact">Contact</a>
   <a href="tower-live.html">Sign in</a>
