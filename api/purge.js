@@ -1,6 +1,7 @@
 // Retention enforcement — Vercel Cron hits this daily (see vercel.json) and it
 // deletes each org's `actions` rows older than its plan's retention window
-// (30d starter/trial · 90d team · 1yr business — supabase/schema-v4.sql).
+// (7d developer · 90d team/trial · 1yr business · ~10yr enterprise —
+// supabase/schema-v9.sql plan_limits).
 // The tamper-evident audit chain is never pruned: deleting links would break
 // verification, and it's the thing auditors rely on.
 //

@@ -10,9 +10,11 @@ import { createClient } from "@supabase/supabase-js";
 import { sendEmail, emailShell } from "./_email.js";
 
 const PLAN_BLURB = {
-  starter: "3 agents · 2 seats · 30-day retention",
-  team: "10 agents · 10 seats · 90-day retention · Slack approvals · policy templates",
-  business: "unlimited agents & seats · 1-year retention · compliance exports",
+  developer: "2 agents · 7-day retention · free forever",
+  team: "10 agents · 90-day retention · Slack approvals · approvals-become-policy",
+  business: "unlimited agents · 1-year retention · compliance exports (SOC 2 · ISO 42001) · SSO/SAML",
+  enterprise: "unlimited retention · audit-chain attestations · self-host",
+  starter: "3 agents · 30-day retention", // legacy
 };
 
 export async function POST(request) {
@@ -74,8 +76,8 @@ export async function POST(request) {
     }
     case "customer.subscription.deleted": {
       const org_id = o.metadata?.org_id;
-      // Subscription gone → back to trial limits. Data is kept; the gate keeps working.
-      if (org_id) await db.from("orgs").update({ plan: "trial", plan_status: "canceled", stripe_subscription_id: null }).eq("id", org_id);
+      // Subscription gone → back to the free developer plan. Data is kept; the gate keeps working.
+      if (org_id) await db.from("orgs").update({ plan: "developer", plan_status: "canceled", stripe_subscription_id: null }).eq("id", org_id);
       break;
     }
   }

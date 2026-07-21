@@ -123,6 +123,50 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     return "expired";
   }
 
+  // ---- approvals-become-policy ----
+  // When a human keeps approving the SAME unruled, safe action, that repetition
+  // is policy, not an approval request. After `threshold` approvals we learn a
+  // narrowly-scoped allow rule so the queue shrinks over time instead of training
+  // people to rubber-stamp. Guardrails: only actions held by the fail-safe default
+  // (never ones an explicit hold/deny rule caught), never high-risk / irreversible
+  // / money-moving / secret ops. Best-effort — any failure just skips, never
+  // affects the action that already executed.
+  async function maybePromoteToPolicy(agent, org, meta, heldBy) {
+    const st = org.settings || {};
+    const mode = st.auto_policy ?? "suggest";               // "off" | "suggest" | "auto"
+    if (mode === "off") return;
+    if (heldBy !== "Fail-safe default") return;              // don't override deliberate guardrails
+    if (meta.risk === "high") return;
+    if ((meta.factors ?? []).some((f) => /secret|irreversible|moves money/i.test(f))) return;
+    const server = meta.server, tool = meta.tool;
+    if (!server || !tool) return;
+    const threshold = Number(st.auto_policy_threshold) > 0 ? Number(st.auto_policy_threshold) : 5;
+
+    const { data: cur } = await db.from("approval_streaks").select("count")
+      .eq("org_id", agent.org_id).eq("agent_id", agent.id).eq("server", server).eq("tool", tool).maybeSingle();
+    const count = (cur?.count ?? 0) + 1;
+    await db.from("approval_streaks").upsert(
+      { org_id: agent.org_id, agent_id: agent.id, server, tool, count, updated_at: new Date().toISOString() },
+      { onConflict: "org_id,agent_id,server,tool" });
+    if (count < threshold) return;
+
+    const name = `Auto: ${agent.id} may ${server}.${tool}`;
+    const { data: exists } = await db.from("policies").select("id").eq("org_id", agent.org_id).eq("name", name).maybeSingle();
+    if (exists) return;
+
+    const enabled = mode === "auto";
+    await db.from("policies").insert({
+      org_id: agent.org_id, ord: 100, name,
+      description: `Learned from ${count} human approvals of ${server}.${tool} (${meta.risk} risk). ${enabled ? "Auto-clearing now — disable to resume prompting." : "Review and enable to stop being asked."}`,
+      agents: [agent.id], servers: [server], tools: [tool], risks: [meta.risk],
+      ns_mode: null, effect: "allow", enabled, locked: false,
+    });
+    sharedCache.delete(agent.org_id);   // the new rule takes effect on the next action
+    await chainAppend(agent.org_id, "policy-learned", null, { agent: agent.id, server, tool, risk: meta.risk, approvals: count, enabled, mode });
+    await db.from("approval_streaks").update({ count: 0 }).eq("org_id", agent.org_id).eq("agent_id", agent.id).eq("server", server).eq("tool", tool);
+    log(`approvals-become-policy: "${name}" ${enabled ? "ENABLED" : "suggested"} after ${count} approvals`);
+  }
+
   // ---- the gate. identity = { agentId, ns, presentedToken, sessionId } ----
   async function gated(identity, meta, args, execute) {
     const t0 = Date.now();
@@ -193,6 +237,8 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       await chainAppend(agent.org_id, "decided", id, { verdict, by: verdict === "expired" ? "timeout" : "human" });
       if (verdict === "denied") return reply(`Ephor: a human operator DENIED this action. The decision is recorded. Do not retry; explain your goal to the operator instead.`, true);
       if (verdict === "expired") return reply(`Ephor: clearance window expired (auto-deny). The action was NOT executed.`, true);
+      // verdict === "approved": a human said yes to something nobody had a rule for.
+      try { await maybePromoteToPolicy(agent, org, meta, v.policyName); } catch (e) { log("auto-policy skipped:", e.message); }
     }
     try {
       const out = await execute();
@@ -243,7 +289,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       const bad = argv.find((a) => FORBIDDEN.some((f) => a === f || a.startsWith(f + "=")));
       if (bad) return reply(`Ephor DENIED: flag ${bad} is not allowed through the gate.`, true);
       const { verb, ns } = classifyKubectl(argv);
-      const sc = scoreKubectl(verb, ns, READS);
+      const sc = scoreKubectl(verb, ns, READS, argv);
       return gated(identity, { server: "kubernetes", tool: "kubectl", cmd: "kubectl " + argv.join(" "), verb, ns, risk: sc.level, score: sc.score, factors: sc.factors }, args, async () => runKubectl(argv));
     }
     const t = toolIndex.get(name);

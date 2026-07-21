@@ -17,7 +17,7 @@ Two parts live here:
 | `gate/gateway-http.js` | **hosted gateway** — one process, many agents over HTTP with bearer-token identity. `POST /mcp`, `POST /connect` (admin provisioning), `GET /healthz` |
 | `gate/catalog.js` | Integration catalog — ~21 popular MCP servers (GitHub, AWS, Postgres, Slack, Stripe, Notion, Linear, Jira, Sentry…) with per-tool risk overrides |
 | `gate/policy.js` | Policy engine — generic (server/tool/risk) + kubectl verbs; trust tiers; kill switch; revocation |
-| `gate/classify.js` | Risk **scoring** (0–100 with named factors) for arbitrary tools + kubectl |
+| `gate/classify.js` | Risk **scoring** (0–100 with named factors) — reversibility, money-at-risk, blast radius, secrets — for arbitrary tools + kubectl. `test-classify.js` proves it |
 | `gate/chain.js` + `gate/verify-chain.js` | Tamper-evident SHA-256 audit chain + independent verifier / compliance-report generator |
 | `gate/test-upstream.js` / `demo-agent-v2.js` / `test-http.js` | Demo business system + scripted agents (stdio & HTTP) to exercise the gate without real creds |
 | `supabase/schema.sql` + `schema-v2.sql` | Schema + v2 migration (identity tokens, revocation, budgets, kill switch, audit chain, generic policies, risk columns) |
@@ -42,7 +42,11 @@ Notifications are a **Team-plan feature** (trials included) — the gate checks 
 
 ## Billing & plan enforcement (v0.5)
 
-Run `supabase/schema-v4.sql`. The pricing page's numbers are enforced **in the database**, so the console and the gateway hit the same wall: agent counts per plan (trial 10 · starter 3 · team 10 · business unlimited) via a before-insert trigger, and per-plan action retention (30d / 90d / 1yr) purged daily by `/api/purge` (Vercel cron) or pg_cron. The audit chain is never pruned — it's the compliance artifact. Upgrades: the console's **Plan** card opens Stripe Checkout (`/api/stripe-checkout`); the Stripe webhook (`/api/stripe-webhook`) syncs `orgs.plan`. Cancelling downgrades to trial limits; nothing is deleted.
+Run `supabase/schema-v4.sql` then `supabase/schema-v9.sql`. The pricing page's numbers are enforced **in the database**, so the console and the gateway hit the same wall: agent counts per plan (developer 2 · team 10 · business/enterprise unlimited) via a before-insert trigger, and per-plan action retention (developer 7d · team 90d · business 1yr · enterprise 10yr) purged daily by `/api/purge` (Vercel cron) or pg_cron. The audit chain is never pruned — it's the compliance artifact.
+
+**Approvals-become-policy** (schema-v9 `approval_streaks`, engine in `gate/core.js`): when a human keeps approving the *same* action that no rule covered, the gate learns a narrowly-scoped allow rule so the queue shrinks over time instead of training people to rubber-stamp. Guardrails: only actions held by the fail-safe default (never ones an explicit hold/deny rule caught), never high-risk / irreversible / money-moving / secret ops. Controlled by `orgs.settings.auto_policy` (`suggest` = create the rule disabled for one-click enable, the default · `auto` = enable it live · `off`) and `auto_policy_threshold` (default 5). Every learned rule is written to the audit chain.
+
+Upgrades: the console's **Plan** card opens Stripe Checkout (`/api/stripe-checkout`, plans `team` $49/seat·mo · `business` $99/seat·mo, monthly or annual). Create those two products in Stripe and set `STRIPE_PRICE_TEAM` / `STRIPE_PRICE_BUSINESS` (+ `_YEARLY`) — the old `$199/$499/$1,499` prices are retired. The Stripe webhook (`/api/stripe-webhook`) syncs `orgs.plan`. Cancelling downgrades to the free **developer** plan; nothing is deleted.
 
 ## Deploy (Vercel)
 
