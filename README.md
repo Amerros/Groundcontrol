@@ -42,7 +42,9 @@ Notifications are a **Team-plan feature** (trials included) — the gate checks 
 
 ## Billing & plan enforcement (v0.5)
 
-Run `supabase/schema-v4.sql` then `supabase/schema-v9.sql`. The pricing page's numbers are enforced **in the database**, so the console and the gateway hit the same wall: agent counts per plan (developer 2 · team 10 · business/enterprise unlimited) via a before-insert trigger, and per-plan action retention (developer 7d · team 90d · business 1yr · enterprise 10yr) purged daily by `/api/purge` (Vercel cron) or pg_cron. The audit chain is never pruned — it's the compliance artifact.
+Run `supabase/schema-v4.sql` → `schema-v9.sql` → `schema-v10.sql`. The pricing page's numbers are enforced **in the database**, so the console and the gateway hit the same wall: agent counts per plan (developer 2 · team 10 · business/enterprise unlimited) via a before-insert trigger, and per-plan action retention (developer 7d · team 90d · business 1yr · enterprise 10yr) purged daily by `/api/purge` (Vercel cron) or pg_cron. The audit chain is never pruned — it's the compliance artifact.
+
+**Reverse trial** (schema-v10): a new company starts on `trial` = full Team-level access for **7 days**, then `expire_trials()` (run by the same daily `/api/purge` cron) drops it to the free **developer** plan and emails the owner. Data is kept; only limits shrink. Upgrading via Stripe opts out. This is the PLG reverse-trial model — the decision lands on day 7, at peak activation.
 
 **Approvals-become-policy** (schema-v9 `approval_streaks`, engine in `gate/core.js`): when a human keeps approving the *same* action that no rule covered, the gate learns a narrowly-scoped allow rule so the queue shrinks over time instead of training people to rubber-stamp. Guardrails: only actions held by the fail-safe default (never ones an explicit hold/deny rule caught), never high-risk / irreversible / money-moving / secret ops. Controlled by `orgs.settings.auto_policy` (`suggest` = create the rule disabled for one-click enable, the default · `auto` = enable it live · `off`) and `auto_policy_threshold` (default 5). Every learned rule is written to the audit chain.
 
