@@ -641,7 +641,7 @@ function renderAuth(mode,err){
   mode=mode||"login";
   $("#app").innerHTML=authChrome(`<div class="setup"><div class="card">
     <h1>${mode==="signup"?"Create your company":"Sign in"}</h1>
-    <p>${mode==="signup"?"Your company gets its own isolated environment — agents, policies, and audit log no one else can see. Free 14-day pilot, no card.":"Welcome back to your Ephor Tower."}</p>
+    <p>${mode==="signup"?"Your company gets its own isolated environment — agents, policies, and audit log no one else can see. Free 7-day pilot, no card.":"Welcome back to your Ephor Tower."}</p>
     ${mode==="signup"?`<label for="ao">Company name</label><input id="ao" placeholder="Acme Inc." autocomplete="organization">`:""}
     <label for="ae">Work email</label><input id="ae" type="email" placeholder="you@company.com" autocomplete="email">
     <label for="ap">Password</label><input id="ap" type="password" placeholder="••••••••" autocomplete="${mode==="signup"?"new-password":"current-password"}">

@@ -23,7 +23,7 @@ const CORS = {
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
 export function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
 
-const SEATS = { trial: 3, starter: 2, team: 10, business: null, enterprise: null };
+const SEATS = { developer: 1, trial: 3, starter: 2, team: 10, business: null, enterprise: null }; // mirrors plan_seats() — schema-v12
 const ROLES = ["admin", "operator", "viewer"]; // 'owner' is never grantable via invite
 // A freemail Reply-To on a domain-sent email is the FREEMAIL_FORGED_REPLYTO spam
 // pattern (big deliverability penalty). Only use the inviter's address as Reply-To
