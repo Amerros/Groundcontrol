@@ -24,6 +24,8 @@ const MONEY_CTX_RX    = /charge|refund|payout|payment|invoice|budget|spend|price
 const MONEY_MOVE_RX   = /charge|refund|payout|transfer|withdraw|wire|disburse|remit|payment|\bpay\b|capture|checkout/i;
 const PROD_RX         = /\b(prod|production|live|payments?|billing|auth|master|mainnet)\b/i;
 
+import { scanThreats } from "./threats.js";
+
 const LEVEL = (score) => (score >= 70 ? "high" : score >= 35 ? "medium" : "low");
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
 const money = (n) => "$" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -102,6 +104,10 @@ export function scoreTool(server, tool, args, overrides = {}) {
   // ---- sensitive target ----
   if (PROD_RX.test(argStr)) { score += 12; factors.push("targets a production / payments / auth resource (+12)"); }
 
+  // ---- runtime threats: prompt injection / PII smuggled into the arguments ----
+  const th = scanThreats(argStr);
+  if (th.add) { score += th.add; factors.push(...th.factors); }
+
   // ---- secrets are never "cheap": floor them into the hold bucket ----
   if (secretHit) score = Math.max(score, 70);
 
@@ -133,6 +139,12 @@ export function maintenanceWindowFactor(windowUTC = [2, 5]) {
   const h = new Date().getUTCHours();
   const inside = windowUTC[0] <= h && h < windowUTC[1];
   return inside ? null : `outside maintenance window ${String(windowUTC[0]).padStart(2, "0")}–${String(windowUTC[1]).padStart(2, "0")} UTC (+10)`;
+}
+
+// Expose the money magnitude for policy conditions (e.g. "allow refunds under $100").
+export function extractMoney(server, tool, args) {
+  const m = moneyAtRisk(server, tool, args);
+  return m ? m.amount : null;
 }
 
 // back-compat: level-only classification

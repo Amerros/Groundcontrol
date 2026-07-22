@@ -16,8 +16,10 @@ Two parts live here:
 | `gate/gateway.js` | **stdio gateway** — one agent per process (Claude Code / Desktop / Cursor launch it locally) |
 | `gate/gateway-http.js` | **hosted gateway** — one process, many agents over HTTP with bearer-token identity. `POST /mcp`, `POST /connect` (admin provisioning), `GET /healthz` |
 | `gate/catalog.js` | Integration catalog — ~21 popular MCP servers (GitHub, AWS, Postgres, Slack, Stripe, Notion, Linear, Jira, Sentry…) with per-tool risk overrides |
-| `gate/policy.js` | Policy engine — generic (server/tool/risk) + kubectl verbs; trust tiers; kill switch; revocation |
-| `gate/classify.js` | Risk **scoring** (0–100 with named factors) — reversibility, money-at-risk, blast radius, secrets — for arbitrary tools + kubectl. `test-classify.js` proves it |
+| `gate/policy.js` | Policy engine — generic (server/tool/risk) + kubectl verbs; trust tiers; kill switch; revocation; **ABAC conditions** (amount / arg / risk / time) |
+| `gate/classify.js` | Risk **scoring** (0–100 with named factors) — reversibility, money-at-risk, blast radius, secrets, **prompt-injection/PII** — for arbitrary tools + kubectl. `test-classify.js` + `test-threats.js` prove it |
+| `gate/threats.js` | Runtime threat heuristics — prompt injection, tool poisoning, PII/secret detection + redaction. Feeds the score; redacts the record |
+| `gate/siem.js` | SIEM streaming — forwards every audit event to webhook / Datadog / Splunk (per-org or env). Best-effort, never blocks the gate |
 | `gate/chain.js` + `gate/verify-chain.js` | Tamper-evident SHA-256 audit chain + independent verifier / compliance-report generator |
 | `gate/test-upstream.js` / `demo-agent-v2.js` / `test-http.js` | Demo business system + scripted agents (stdio & HTTP) to exercise the gate without real creds |
 | `supabase/schema.sql` + `schema-v2.sql` | Schema + v2 migration (identity tokens, revocation, budgets, kill switch, audit chain, generic policies, risk columns) |
@@ -49,6 +51,15 @@ Run `supabase/schema-v4.sql` → `schema-v9.sql` → `schema-v10.sql`. The prici
 **Approvals-become-policy** (schema-v9 `approval_streaks`, engine in `gate/core.js`): when a human keeps approving the *same* action that no rule covered, the gate learns a narrowly-scoped allow rule so the queue shrinks over time instead of training people to rubber-stamp. Guardrails: only actions held by the fail-safe default (never ones an explicit hold/deny rule caught), never high-risk / irreversible / money-moving / secret ops. Controlled by `orgs.settings.auto_policy` (`suggest` = create the rule disabled for one-click enable, the default · `auto` = enable it live · `off`) and `auto_policy_threshold` (default 5). Every learned rule is written to the audit chain.
 
 Upgrades: the console's **Plan** card opens Stripe Checkout (`/api/stripe-checkout`, plans `team` $49/seat·mo · `business` $99/seat·mo, monthly or annual). Create those two products in Stripe and set `STRIPE_PRICE_TEAM` / `STRIPE_PRICE_BUSINESS` (+ `_YEARLY`) — the old `$199/$499/$1,499` prices are retired. The Stripe webhook (`/api/stripe-webhook`) syncs `orgs.plan`. Cancelling downgrades to the free **developer** plan; nothing is deleted.
+
+## Runtime threats, SIEM & fine-grained policy (v1.5)
+
+Run `supabase/schema-v11.sql`. Three additions, all enforced in the gate:
+
+- **Runtime threat detection** (`gate/threats.js`, folded into `gate/classify.js`): prompt-injection and PII/secret patterns in tool arguments add a **named risk factor** and push the action toward a hold; a poisoned upstream tool (injection hidden in its MCP description) is flagged at connect and never auto-clears; PII/secrets are **redacted in the stored record and in Slack** (never in what the agent executes). Not an ML firewall — cheap, explainable heuristics. Proven by `gate/test-threats.js`.
+- **SIEM streaming** (`gate/siem.js`): every audit event is forwarded live to the customer's pipeline — webhook, Datadog Logs, or Splunk HEC — from `orgs.settings.siem` (per-org) or env (`SIEM_WEBHOOK_URL` · `DATADOG_API_KEY`[`/DATADOG_SITE`] · `SPLUNK_HEC_URL`+`SPLUNK_HEC_TOKEN`). Fire-and-forget; a failing sink never blocks the gate.
+- **ABAC policy conditions** (`policies.conditions` jsonb, `gate/policy.js`): a rule can require `max_amount` / `min_amount`, `risk_at_most` / `risk_at_least`, `arg_equals`, `arg_matches`, or a `time_utc` window — e.g. *auto-allow Stripe refunds under $100, hold above*. Set via SQL/API today (no console editor yet).
+- **Identity hardening** (`agents.token_expires_at`, `agents.verified`): expired tokens are denied and recorded; unverified agents never auto-clear a non-low action. (Full OAuth/OIDC passthrough to upstreams is deliberately **not** built yet — this is the honest foundation.)
 
 ## Deploy (Vercel)
 

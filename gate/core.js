@@ -10,10 +10,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { READS, classify as classifyKubectl, evaluateV2 } from "./policy.js";
-import { scoreTool, scoreKubectl, maintenanceWindowFactor } from "./classify.js";
+import { scoreTool, scoreKubectl, maintenanceWindowFactor, extractMoney } from "./classify.js";
 import { GENESIS, eventHash } from "./chain.js";
 import { overridesFor } from "./catalog.js";
 import { createNotifier } from "./notify.js";
+import { createSiem } from "./siem.js";
+import { detectInjection, detectPII, redactDeep } from "./threats.js";
 
 // Plans that include Slack/Teams approval notifications (Team and up; trials get everything).
 const NOTIFY_PLANS = new Set(["trial", "team", "business", "enterprise"]);
@@ -27,6 +29,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     slackUrl: process.env.SLACK_WEBHOOK_URL, teamsUrl: process.env.TEAMS_WEBHOOK_URL,
     consoleUrl: process.env.GC_CONSOLE_URL, log,
   });
+  const siem = createSiem({ log });
   const upstreams = new Map();   // name → Client
   const toolIndex = new Map();   // exposedName → { server, tool, description, inputSchema }
   // Risk intelligence: catalog defaults for configured systems, overridden by explicit cfg.riskOverrides.
@@ -78,6 +81,8 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       const { error } = await db.from("audit_events").insert({ org_id: orgId, kind, action_id: actionId, payload, prev_hash: head, hash });
       if (error) { log("audit append failed:", error.message); return false; }
       chainHeads.set(orgId, hash);
+      // Stream the record out to the customer's SIEM (per-org settings.siem, or env). Best-effort.
+      try { siem.forward(sharedCache.get(orgId)?.org?.settings, { ts: new Date().toISOString(), org_id: orgId, kind, action_id: actionId, hash, ...payload }); } catch {}
       return true;
     } finally { release(); }
   }
@@ -90,7 +95,11 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
         const client = new Client({ name: `gc-gateway-${u.name}`, version: "0.3.0" });
         await client.connect(new StdioClientTransport({ command: u.command, args: u.args ?? [], env: { ...process.env, ...(u.env ?? {}) } }));
         const { tools } = await client.listTools();
-        for (const t of tools) toolIndex.set(`${u.name}__${t.name}`, { server: u.name, tool: t.name, description: t.description ?? "", inputSchema: t.inputSchema ?? { type: "object" } });
+        for (const t of tools) {
+          const poisoned = detectInjection(t.description ?? "");
+          if (poisoned.length) log(`⚠ tool-poisoning suspected: "${u.name}__${t.name}" description contains injection-style instructions — it will never auto-clear`);
+          toolIndex.set(`${u.name}__${t.name}`, { server: u.name, tool: t.name, description: t.description ?? "", inputSchema: t.inputSchema ?? { type: "object" }, poisoned });
+        }
         upstreams.set(u.name, client);
         log(`upstream "${u.name}" connected — ${tools.length} tools gated`);
       } catch (e) {
@@ -193,6 +202,10 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       await chainAppend(agent.org_id, "denied", null, { agent: agent.id, reason: "identity token mismatch" });
       return reply(`Ephor DENIED: identity token mismatch for agent "${agent.id}". This attempt was recorded.`, true);
     }
+    if (agent.token_expires_at && new Date(agent.token_expires_at).getTime() < Date.now()) {
+      await chainAppend(agent.org_id, "denied", null, { agent: agent.id, reason: "agent token expired" });
+      return reply(`Ephor DENIED: the token for agent "${agent.id}" has expired. Re-issue it in the console. This attempt was recorded.`, true);
+    }
     db.from("agents").update({ last_seen: new Date().toISOString() }).eq("id", agent.id).then(() => {});
 
     if (agent.budget_per_hour != null) {
@@ -204,13 +217,17 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     const v = evaluateV2(meta, agent, policies, controls);
     let effect = v.effect;
     if (meta.budgetExceeded && effect === "allow") { effect = "hold"; v.trace.push(`autonomy budget — ${agent.budget_per_hour}/h exceeded → escalate to HOLD`); v.policyName = "Autonomy budget"; }
+    // Unverified identities never auto-clear anything non-trivial.
+    if (agent.verified === false && effect === "allow" && meta.risk !== "low") { effect = "hold"; v.trace.push(`identity — ${agent.id} is unverified, ${meta.risk} risk → escalate to HOLD`); v.policyName = "Unverified identity"; }
 
+    // PII / secrets are redacted in what we STORE and broadcast — never in what the
+    // agent actually executes (that already happened with the real args).
     const row = {
       org_id: agent.org_id,
       agent_id: agent.id, server: meta.server, tool: meta.tool, verb: meta.verb ?? meta.tool,
-      cmd: meta.cmd, ns: meta.ns ?? null, risk: meta.risk, args: args ?? null,
+      cmd: detectPII(meta.cmd || "").redacted, ns: meta.ns ?? null, risk: meta.risk, args: args ? redactDeep(args) : null,
       risk_score: meta.score ?? null, risk_factors: meta.factors ?? null,
-      reason: args?.reason ?? null, policy_name: v.policyName, trace: v.trace, session_id: identity.sessionId,
+      reason: args?.reason ? detectPII(String(args.reason)).redacted : null, policy_name: v.policyName, trace: v.trace, session_id: identity.sessionId,
       verdict: effect === "allow" ? "cleared" : effect === "deny" ? "denied" : "hold",
       actor: effect === "hold" ? null : "policy",
       decided_at: effect === "hold" ? null : new Date().toISOString(),
@@ -218,7 +235,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     const { data: ins, error } = await db.from("actions").insert(row).select("id").single();
     if (error) return reply(`Ephor: flight recorder unavailable (${error.message}) — refusing fail-open execution.`, true);
     const id = ins.id;
-    if (!(await chainAppend(agent.org_id, "proposed", id, { agent: agent.id, server: meta.server, tool: meta.tool, cmd: meta.cmd, risk: meta.risk, score: meta.score ?? null, session: identity.sessionId, verdict: row.verdict, policy: v.policyName })))
+    if (!(await chainAppend(agent.org_id, "proposed", id, { agent: agent.id, server: meta.server, tool: meta.tool, cmd: row.cmd, risk: meta.risk, score: meta.score ?? null, session: identity.sessionId, verdict: row.verdict, policy: v.policyName })))
       return reply("Ephor: audit chain unavailable — refusing fail-open execution.", true);
     log(`${agent.id} → [${meta.server}] ${meta.cmd} → ${effect.toUpperCase()} (${v.policyName})`);
 
@@ -228,7 +245,7 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     let verdict = row.verdict;
     if (effect === "hold") {
       log(`holding ${id} — waiting up to ${holdTimeoutMs / 1000}s for a human…`);
-      const notif = { id, agent: agent.id, server: meta.server, cmd: meta.cmd, risk: meta.risk, score: meta.score, factors: meta.factors, reason: args?.reason, policy: v.policyName };
+      const notif = { id, agent: agent.id, server: meta.server, cmd: row.cmd, risk: meta.risk, score: meta.score, factors: meta.factors, reason: row.reason, policy: v.policyName };
       const hooks = { slackUrl: org.slack_webhook_url || undefined }; // org's own channel ("Add to Slack") beats env defaults
       const notify = (notifier.enabled || !!org.slack_webhook_url) && NOTIFY_PLANS.has(org.plan ?? "trial");
       if (notify) notifier.notifyHold(notif, hooks);
@@ -243,7 +260,8 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
     try {
       const out = await execute();
       const latency = Date.now() - t0;
-      await db.from("actions").update({ output: String(out).slice(0, 8000), latency_ms: latency, verdict: verdict === "approved" ? "approved" : "cleared" }).eq("id", id);
+      // Redact PII/secrets in the STORED output; the agent already received the real thing.
+      await db.from("actions").update({ output: detectPII(String(out)).redacted.slice(0, 8000), latency_ms: latency, verdict: verdict === "approved" ? "approved" : "cleared" }).eq("id", id);
       await chainAppend(agent.org_id, "executed", id, { latency_ms: latency, ok: true });
       return reply((verdict === "approved" ? "Ephor: APPROVED by human operator — executed.\n" : "") + out);
     } catch (e) {
@@ -290,13 +308,14 @@ export function createCore({ db, cfg, dryRun, holdTimeoutMs, log = () => {} }) {
       if (bad) return reply(`Ephor DENIED: flag ${bad} is not allowed through the gate.`, true);
       const { verb, ns } = classifyKubectl(argv);
       const sc = scoreKubectl(verb, ns, READS, argv);
-      return gated(identity, { server: "kubernetes", tool: "kubectl", cmd: "kubectl " + argv.join(" "), verb, ns, risk: sc.level, score: sc.score, factors: sc.factors }, args, async () => runKubectl(argv));
+      return gated(identity, { server: "kubernetes", tool: "kubectl", cmd: "kubectl " + argv.join(" "), verb, ns, risk: sc.level, score: sc.score, factors: sc.factors, amount: null, args }, args, async () => runKubectl(argv));
     }
     const t = toolIndex.get(name);
     if (!t) return reply(`Unknown tool "${name}".`, true);
     const { reason, ...fwd } = args;
     const sc = scoreTool(t.server, t.tool, fwd, riskOverrides);
-    return gated(identity, { server: t.server, tool: t.tool, cmd: `${t.server}.${t.tool}(${JSON.stringify(fwd).slice(0, 160)})`, risk: sc.level, score: sc.score, factors: sc.factors }, args, async () => {
+    if (t.poisoned?.length) { sc.score = Math.max(sc.score, 75); sc.level = "high"; sc.factors = [...(sc.factors ?? []), "upstream tool description contains injection instructions — tool poisoning (high)"]; }
+    return gated(identity, { server: t.server, tool: t.tool, cmd: `${t.server}.${t.tool}(${JSON.stringify(fwd).slice(0, 160)})`, risk: sc.level, score: sc.score, factors: sc.factors, amount: extractMoney(t.server, t.tool, fwd), args: fwd }, args, async () => {
       const res = await upstreams.get(t.server).callTool({ name: t.tool, arguments: fwd });
       return (res.content ?? []).map((c) => c.type === "text" ? c.text : `[${c.type}]`).join("\n") || "(no output)";
     });

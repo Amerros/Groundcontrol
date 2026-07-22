@@ -23,7 +23,36 @@ export function classify(argv) {
 // v2: generic evaluation — any server/tool, kubectl verbs still honored.
 const glob = (pat, s) => new RegExp("^" + pat.split("*").map(x => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$", "i").test(s);
 
-export function evaluateV2({ server, tool, verb, ns, risk }, agent, policies, controls) {
+// Attribute conditions (ABAC-lite) — a policy with `conditions` only matches when
+// they ALSO pass, so you can express "allow refunds under $100", "deny writes to
+// prod namespaces", "auto-clear only below risk 50", "changes only 02–05 UTC".
+// ctx = { amount, score, args }. Returns true when the condition is satisfied.
+function condMatch(cond, ctx, trace, pname) {
+  if (!cond || typeof cond !== "object") return true;
+  const fail = (msg) => { trace.push(`   ↳ ${pname} condition failed: ${msg}`); return false; };
+  if (cond.max_amount != null && !(ctx.amount != null && ctx.amount <= cond.max_amount)) return fail(`amount ${ctx.amount ?? "unknown"} not ≤ ${cond.max_amount}`);
+  if (cond.min_amount != null && !(ctx.amount != null && ctx.amount >= cond.min_amount)) return fail(`amount ${ctx.amount ?? "unknown"} not ≥ ${cond.min_amount}`);
+  if (cond.risk_at_most != null && !(ctx.score != null && ctx.score <= cond.risk_at_most)) return fail(`risk ${ctx.score ?? "?"} not ≤ ${cond.risk_at_most}`);
+  if (cond.risk_at_least != null && !(ctx.score != null && ctx.score >= cond.risk_at_least)) return fail(`risk ${ctx.score ?? "?"} not ≥ ${cond.risk_at_least}`);
+  if (cond.arg_equals && typeof cond.arg_equals === "object") {
+    for (const [k, val] of Object.entries(cond.arg_equals)) if (String(ctx.args?.[k]) !== String(val)) return fail(`arg "${k}" ≠ ${val}`);
+  }
+  if (cond.arg_matches && typeof cond.arg_matches === "object") {
+    for (const [k, pat] of Object.entries(cond.arg_matches)) {
+      try { if (!new RegExp(pat, "i").test(String(ctx.args?.[k] ?? ""))) return fail(`arg "${k}" !~ /${pat}/`); }
+      catch { return fail(`invalid regex for "${k}"`); }
+    }
+  }
+  if (Array.isArray(cond.time_utc) && cond.time_utc.length === 2) {
+    const h = new Date().getUTCHours(); const [a, b] = cond.time_utc;
+    const inside = a <= b ? (h >= a && h < b) : (h >= a || h < b);
+    if (!inside) return fail(`outside ${a}–${b} UTC`);
+  }
+  return true;
+}
+
+export function evaluateV2({ server, tool, verb, ns, risk, score, amount, args }, agent, policies, controls) {
+  const ctx = { amount: amount ?? null, score: score ?? null, args: args || {} };
   if (controls?.frozen) {
     return { effect: "deny", policyName: "GLOBAL FREEZE", trace: ["kill switch — all agent actions are frozen → DENY"] };
   }
@@ -47,6 +76,7 @@ export function evaluateV2({ server, tool, verb, ns, risk }, agent, policies, co
     const hitR = !p.risks || p.risks.includes(risk);
     const hitN = p.ns_mode === "own" ? (ns != null && ns === agent.ns) : true;
     if (hitA && hitS && hitT && hitV && hitR && hitN) {
+      if (p.conditions && !condMatch(p.conditions, ctx, trace, p.name)) { trace.push(`${p.ord} ${p.name} — filters matched, condition not met → skipped`); continue; }
       trace.push(`${p.ord} ${p.name} — MATCH → ${p.effect.toUpperCase()}`);
       let effect = p.effect;
       if (effect === "hold" && agent.trust === "autonomous" && risk !== "high") {
